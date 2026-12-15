@@ -1,0 +1,64 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.venv_core/
+venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Logs & Local Runtime Config (user-specific)
+*.log
+server.log
+autodub.log
+lektor.log
+calibration.json
+cloud_config.json
+PROJECT_HANDOFF_FULL.md
+
+# Media Library, Movies, Voices & Large Binaries (DO NOT COMMIT)
+library/
+tools/
+voices/*.wav
+voices/*.mp3
+voices/*.m4a
+*.myatmos
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.ac3
+*.eac3
+*.exe
+*.msi
+*.apk
+*.aab
+*.whl
+*.zip
+
+# Android / Gradle Build Outputs
+android-apk/.gradle/
+android-apk/build/
+android-apk/app/build/
+android-apk/local.properties
+*.jks
+*.keystore
+
+# Installer Builder Outputs
+installer_builder/build/
+installer_builder/dist/
+installer_builder/*.spec
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

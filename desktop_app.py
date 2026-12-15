@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""
+MyAtmos OS 3D — Native Windows Desktop Application Window (pywebview / WebView2)
+Opens as a real standalone Windows app window (NOT a browser window!),
+automatically manages server.py (:8800) + AutoDub Studio (:8850) in the background,
+and cleanly shuts them down when the window is closed.
+"""
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import webview
+
+PORT = int(os.environ.get("PORT", "8800"))
+URL = f"http://127.0.0.1:{PORT}"
+CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+
+
+def find_app_dir() -> Path:
+    """Locate the MyAtmos directory whether running as .py or frozen PyInstaller .exe."""
+    candidates = []
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.append(exe_dir)
+    else:
+        candidates.append(Path(__file__).resolve().parent)
+
+    candidates.extend([
+        Path(r"C:\Program Files\AntForge Technology\AntSonic"),
+        Path(r"C:\Program Files\AntForge Technology\MyAtmosOS"),
+        Path(os.environ.get("LOCALAPPDATA", "")) / "AntForge Technology" / "AntSonic",
+        Path(os.environ.get("LOCALAPPDATA", "")) / "AntForge Technology" / "MyAtmosOS",
+        Path(r"C:\Program Files\MyAtmosOS"),
+        Path(os.environ.get("LOCALAPPDATA", "")) / "MyAtmosOS",
+        Path.home() / "Desktop" / "AntSonic",
+        Path.home() / "Desktop" / "MyAtmos",
+    ])
+    for c in candidates:
+        if (c / "server.py").is_file():
+            return c
+    return Path(__file__).resolve().parent
+
+
+def is_port_open(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.35):
+            return True
+    except OSError:
+        return False
+
+
+def find_python_exe(app_dir: Path | None = None) -> str:
+    if app_dir is not None:
+        for rel in (
+            app_dir / ".venv_core" / "Scripts" / "pythonw.exe",
+            app_dir / ".venv_core" / "Scripts" / "python.exe",
+            app_dir / "tools" / "python" / "pythonw.exe",
+            app_dir / "tools" / "python" / "python.exe",
+        ):
+            if rel.is_file():
+                return str(rel)
+    if not getattr(sys, "frozen", False):
+        pyw = Path(sys.executable).with_name("pythonw.exe")
+        return str(pyw if pyw.is_file() else sys.executable)
+    for name in ("pythonw.exe", "python.exe"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return "pythonw.exe"
+
+
+def get_user_data_dir() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir())
+    d = base / "AntForge Technology" / "MyAtmosOS"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def get_log_path() -> Path:
+    """Return a user-writable path for server.log (never inside Program Files)."""
+    return get_user_data_dir() / "server.log"
+
+
+def get_browser_profile_dir() -> Path:
+    """Persistent WebView2 profile folder so Spotify / YouTube logins are remembered."""
+    prof = get_user_data_dir() / "browser_profile"
+    prof.mkdir(parents=True, exist_ok=True)
+    return prof
+
+
+class DesktopBridge:
+    """Native WinForms bridge that docks a persistent WebView2 browser (Spotify / YouTube) inside the app window."""
+
+    def __init__(self):
+        self._window = None
+        self._embedded_wv = None
+        self._current_url = ""
+
+    def attach(self, window):
+        self._window = window
+
+    def _run_ui(self, fn):
+        if self._window is None or getattr(self._window, "native", None) is None:
+            return False
+        form = self._window.native
+        from System import Action
+        if form.InvokeRequired:
+            form.Invoke(Action(fn))
+        else:
+            fn()
+        return True
+
+    def _ensure_webview_ui(self):
+        if self._embedded_wv is not None:
+            return self._embedded_wv
+        import webview.platforms.edgechromium as ec
+        from System.Drawing import Color
+
+        form = self._window.native
+        wv = ec.WebView2()
+        props = ec.CoreWebView2CreationProperties()
+        props.UserDataFolder = str(get_browser_profile_dir())
+        props.set_IsInPrivateModeEnabled(False)
+        wv.CreationProperties = props
+        wv.DefaultBackgroundColor = Color.FromArgb(20, 20, 20)
+        wv.Visible = False
+        form.Controls.Add(wv)
+        wv.BringToFront()
+        self._embedded_wv = wv
+        return wv
+
+    def embed_browser_show(self, url: str, x: float, y: float, width: float, height: float, dpr: float = 1.0) -> dict:
+        clean_url = str(url or "").strip() or "https://open.spotify.com"
+        if not clean_url.startswith(("https://", "http://")):
+            clean_url = "https://" + clean_url
+
+        def _do():
+            from System import Uri
+            from System.Drawing import Point, Size
+            wv = self._ensure_webview_ui()
+            scale = float(dpr or 1.0)
+            px = max(0, int(round(x * scale)))
+            py = max(0, int(round(y * scale)))
+            pw = max(120, int(round(width * scale)))
+            ph = max(120, int(round(height * scale)))
+            wv.Location = Point(px, py)
+            wv.Size = Size(pw, ph)
+            if self._current_url != clean_url:
+                self._current_url = clean_url
+                try:
+                    if wv.CoreWebView2 is not None:
+                        wv.CoreWebView2.Navigate(clean_url)
+                    else:
+                        wv.Source = Uri(clean_url)
+                except Exception:
+                    wv.Source = Uri(clean_url)
+            wv.Visible = True
+            wv.BringToFront()
+
+        try:
+            ok = self._run_ui(_do)
+            return {"ok": bool(ok), "url": clean_url}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def embed_browser_bounds(self, x: float, y: float, width: float, height: float, dpr: float = 1.0) -> dict:
+        def _do():
+            if self._embedded_wv is None or not self._embedded_wv.Visible:
+                return
+            from System.Drawing import Point, Size
+            scale = float(dpr or 1.0)
+            px = max(0, int(round(x * scale)))
+            py = max(0, int(round(y * scale)))
+            pw = max(120, int(round(width * scale)))
+            ph = max(120, int(round(height * scale)))
+            self._embedded_wv.Location = Point(px, py)
+            self._embedded_wv.Size = Size(pw, ph)
+
+        try:
+            self._run_ui(_do)
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def embed_browser_hide(self) -> dict:
+        def _do():
+            if self._embedded_wv is not None:
+                self._embedded_wv.Visible = False
+
+        try:
+            self._run_ui(_do)
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def embed_browser_nav(self, action: str) -> dict:
+        def _do():
+            if self._embedded_wv is None or self._embedded_wv.CoreWebView2 is None:
+                return
+            core = self._embedded_wv.CoreWebView2
+            if action == "back" and core.CanGoBack:
+                core.GoBack()
+            elif action == "forward" and core.CanGoForward:
+                core.GoForward()
+            elif action == "reload":
+                core.Reload()
+
+        try:
+            self._run_ui(_do)
+            return {"ok": True}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+
+def main():
+    app_dir = find_app_dir()
+    server_proc = None
+    log_handle = None
+
+    if not is_port_open(PORT):
+        py_exe = find_python_exe(app_dir)
+        try:
+            log_handle = open(get_log_path(), "ab")
+            log_target = log_handle
+        except OSError:
+            log_handle = None
+            log_target = subprocess.DEVNULL
+        clean_env = os.environ.copy()
+        for k in ("TCL_LIBRARY", "TK_LIBRARY", "TIX_LIBRARY", "PYTHONHOME", "_MEIPASS", "_MEIPASS2"):
+            clean_env.pop(k, None)
+        server_proc = subprocess.Popen(
+            [py_exe, str(app_dir / "server.py")],
+            cwd=str(app_dir),
+            env=clean_env,
+            stdout=log_target,
+            stderr=log_target,
+            creationflags=CREATE_NO_WINDOW,
+        )
+        for _ in range(45):
+            if is_port_open(PORT):
+                break
+            time.sleep(0.15)
+
+    try:
+        bridge = DesktopBridge()
+        win = webview.create_window(
+            title="AntSonic 3D — 5.1.2 Spatial Studio",
+            url=URL,
+            width=1280,
+            height=860,
+            min_size=(900, 620),
+            background_color="#202020",
+            js_api=bridge,
+        )
+        bridge.attach(win)
+        webview.start(
+            gui="edgechromium",
+            private_mode=False,
+            storage_path=str(get_user_data_dir() / "app_profile"),
+        )
+    finally:
+        if server_proc is not None and server_proc.poll() is None:
+            try:
+                server_proc.terminate()
+                server_proc.wait(timeout=3.0)
+            except Exception:
+                try:
+                    server_proc.kill()
+                except Exception:
+                    pass
+        if log_handle is not None:
+            try:
+                log_handle.close()
+            except Exception:
+                pass
+
+
+if __name__ == "__main__":
+    main()
