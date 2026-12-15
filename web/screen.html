@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyAtmos OS — Ekran Kina (Drugi Monitor)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden;
+      background: #202020; color: #f3f3f3;
+      font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+    }
+    #stage {
+      position: relative; width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      background: #202020;
+    }
+    #idleBox {
+      text-align: center; padding: 32px 36px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px; background: rgba(255, 255, 255, 0.042);
+      max-width: 520px;
+    }
+    #clock {
+      font-size: 52px; font-weight: 600; color: #f3f3f3;
+      font-family: "Cascadia Code", Consolas, monospace;
+      letter-spacing: 0.02em;
+    }
+    #title { font-size: 16px; font-weight: 600; margin-top: 8px; color: #60cdff; }
+    #sub { margin-top: 8px; color: #9d9d9d; font-size: 13px; line-height: 1.5; }
+    #fsBtn {
+      margin-top: 18px; padding: 8px 18px;
+      border: 1px solid #60cdff; border-radius: 4px;
+      background: #60cdff; color: #07131a;
+      font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    #fsBtn:hover { background: #7ad5ff; }
+    #videoPlayer {
+      position: absolute; inset: 0; width: 100vw; height: 100vh;
+      border: none; background: #000; display: none; object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="idleBox">
+      <div id="clock">--:--</div>
+      <div id="title">MyAtmos OS 3D • Ekran Kina</div>
+      <div id="sub">Okno drugiego ekranu jest gotowe.<br/>Wyślij film .myatmos z zakładki Ustawienia lub z Pilota na telefonie (/remote).</div>
+      <button id="fsBtn">Pełny ekran (F11)</button>
+    </div>
+
+    <video id="videoPlayer" playsinline muted autoplay></video>
+  </div>
+
+  <script>
+    const idleBox = document.getElementById("idleBox");
+    const videoEl = document.getElementById("videoPlayer");
+    const clockEl = document.getElementById("clock");
+
+    function updateClock() {
+      const d = new Date();
+      clockEl.textContent = d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+    }
+    updateClock();
+    setInterval(updateClock, 5000);
+
+    document.getElementById("fsBtn").addEventListener("click", () => {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    });
+
+    let lastVersion = -1;
+    let lastMediaKey = "";
+
+    function applyScreenState(st) {
+      if (st.version === lastVersion) return;
+      lastVersion = st.version;
+
+      if (st.mode === "myatmos" && st.filename) {
+        idleBox.style.display = "none";
+        const key = "ma:" + st.filename;
+        if (lastMediaKey !== key) {
+          videoEl.src = `/media/${encodeURIComponent(st.filename)}/video.mp4`;
+          lastMediaKey = key;
+        }
+        videoEl.style.display = "block";
+        if (st.playing) videoEl.play().catch(() => {});
+        else videoEl.pause();
+      } else {
+        videoEl.pause();
+        videoEl.src = "";
+        videoEl.style.display = "none";
+        lastMediaKey = "";
+        idleBox.style.display = "block";
+      }
+    }
+
+    async function poll() {
+      try {
+        const res = await fetch("/api/screen/state");
+        if (res.ok) applyScreenState(await res.json());
+      } catch (_) {}
+    }
+
+    poll();
+    setInterval(poll, 450);
+  </script>
+</body>
+</html>

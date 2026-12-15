@@ -27,6 +27,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import addons_manager
 import convert as converter
 from cinema_engine import (
     Cinema512Engine,
@@ -1027,7 +1028,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_security_headers()
         self.end_headers()
         self.wfile.write(data)
@@ -1093,7 +1094,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 self.send_response(resp.status)
                 self.send_header("Content-Type", resp_ctype)
                 self.send_header("Content-Length", str(len(resp_data)))
-                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
                 self.send_security_headers()
                 self.end_headers()
                 self.wfile.write(resp_data)
@@ -1134,7 +1135,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 return
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
             self.send_header("Connection", "keep-alive")
             self.send_header("X-Accel-Buffering", "no")
             self.send_security_headers()
@@ -1210,7 +1211,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 self.send_response(resp.status)
                 self.send_header("Content-Type", resp_ctype)
                 self.send_header("Content-Length", str(len(resp_data)))
-                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
                 self.send_security_headers()
                 self.end_headers()
                 self.wfile.write(resp_data)
@@ -1356,6 +1357,40 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
             t = threading.Thread(target=run_compress_existing_job, args=(zip_path, video_mode), daemon=True)
             t.start()
             return self.send_json({"ok": True, "filename": zip_path.name, "videoMode": video_mode})
+
+        if path == "/api/addons/toggle":
+            if not self.is_localhost_client():
+                return self.send_json({"ok": False, "error": "Zmiana dodatków dozwolona tylko lokalnie."}, HTTPStatus.FORBIDDEN)
+            try:
+                body = self.read_json_body()
+                res = addons_manager.toggle_addon(str(body.get("id") or ""), bool(body.get("enabled", True)))
+                return self.send_json(res)
+            except Exception as e:
+                return self.send_json({"ok": False, "error": str(e)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/addons/install":
+            if not self.is_localhost_client():
+                return self.send_json({"ok": False, "error": "Instalacja dodatków dozwolona tylko lokalnie."}, HTTPStatus.FORBIDDEN)
+            try:
+                body = self.read_json_body()
+                res = addons_manager.start_install_addon(str(body.get("id") or ""))
+                return self.send_json(res)
+            except Exception as e:
+                return self.send_json({"ok": False, "error": str(e)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/addons/shazam":
+            try:
+                body = self.read_json_body()
+                fn = str(body.get("filename") or "")
+                ts = float(body.get("timestampSec") or 0.0)
+                zip_path = _resolve_library_file(fn)
+                if zip_path is None:
+                    return self.send_json({"ok": False, "error": "Najpierw załaduj film z biblioteki."}, HTTPStatus.BAD_REQUEST)
+                port = int(self.server.server_address[1])
+                res = addons_manager.recognize_song_from_movie(zip_path.name, ts, port=port)
+                return self.send_json(res)
+            except Exception as e:
+                return self.send_json({"ok": False, "error": str(e)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
         if path == "/api/library/export":
             if not self.is_localhost_client():
@@ -1774,6 +1809,28 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 "lanUrl": f"http://{ip}:{port}",
             })
 
+        if path == "/api/addons":
+            return self.send_json({"ok": True, "addons": addons_manager.list_addons()})
+
+        if path == "/api/library/thumb":
+            qs = urllib.parse.parse_qs(parsed.query)
+            fn = (qs.get("filename") or [""])[0]
+            zip_path = _resolve_library_file(fn)
+            if zip_path is None:
+                return self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+            port = int(self.server.server_address[1])
+            thumb = addons_manager.get_or_create_thumbnail(zip_path, zip_path.name, port=port)
+            if thumb is None or not thumb.is_file():
+                return self.send_error(HTTPStatus.NOT_FOUND, "No thumbnail")
+            data = thumb.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
         if path == "/api/library":
             return self.handle_library()
 
@@ -1813,7 +1870,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(length))
         if status == HTTPStatus.PARTIAL_CONTENT:
             self.send_header("Content-Range", f"bytes {start}-{end}/{total_size}")
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_security_headers()
         self.end_headers()
 
@@ -1860,6 +1917,8 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
             items.append({
                 "filename": p.name,
                 "title": title,
+                "cleanTitle": addons_manager.clean_movie_title(title),
+                "thumbUrl": f"/api/library/thumb?filename={urllib.parse.quote(p.name)}" if has_video else "",
                 "decoder": decoder,
                 "videoMode": video_mode,
                 "hasVideo": has_video,
@@ -1961,7 +2020,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_security_headers()
         self.end_headers()
         self.wfile.write(data)

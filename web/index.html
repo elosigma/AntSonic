@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>AntSonic 3D</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/style.css?v=2.1" />
+</head>
+<body>
+  <div class="workbench">
+    <!-- Left Sidebar (Antigravity IDE + Windows File Explorer Navigation) -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <span>AntSonic</span>
+        <span class="brand-tag">5.1.2</span>
+      </div>
+
+      <div class="nav-section-label">Aplikacja</div>
+      <nav class="sidebar-nav" aria-label="Główna nawigacja">
+        <button class="v2-nav-btn active" data-v2-tab="player">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Odtwarzacz</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="music">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span>Muzyka &amp; Przeglądarka</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="convert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Konwertowanie</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="monitor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Podgląd dźwięku</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="mixer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span>Mikser 3D</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="calibration">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+          <span>Kalibracja</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="dubbing">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+          <span>Dubbing PL</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="lektor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+          <span>Lektor AI</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Ustawienia</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div>Silnik audio: Web Audio / AC-3</div>
+        <div style="font-family:var(--font-mono);">localhost:8800</div>
+      </div>
+    </aside>
+
+    <!-- Top File Explorer Breadcrumb & Command Bar -->
+    <header class="topbar">
+      <div class="breadcrumb">
+        <span class="crumb-root">AntSonic</span>
+        <span class="crumb-sep">›</span>
+        <span class="crumb-current" id="v2Breadcrumb">Odtwarzacz</span>
+      </div>
+      <div class="row" style="gap:6px;">
+        <div class="row" style="gap:3px;" aria-label="Language selector">
+          <button class="primary" data-lang-pick="pl" style="padding:3px 7px; font-size:11px;">PL</button>
+          <button data-lang-pick="en" style="padding:3px 7px; font-size:11px;">EN</button>
+          <button data-lang-pick="de" style="padding:3px 7px; font-size:11px;">DE</button>
+        </div>
+        <span class="pill" id="decoderBadge">5.1.2 HRTF</span>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-area">
+      <!-- ============================================================ -->
+      <!-- TAB 1: ODTWARZACZ                                            -->
+      <!-- ============================================================ -->
+      <div id="v2PagePlayer" class="v2-tab-page active-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Odtwarzacz 3D Atmos</h1>
+            <p class="page-subtitle">Odtwarzanie 8-kanałowych pakietów .myatmos (5.1.2) z przestrzennym silnikiem HRTF / AC-3</p>
+          </div>
+        </div>
+
+        <section class="player-shell">
+          <div class="video-wrap">
+            <video id="videoEl" playsinline muted preload="metadata"></video>
+            <div class="video-overlay" id="videoOverlay">
+              <strong>Wybierz plik .myatmos z biblioteki poniżej</strong>
+              <span style="margin-top:4px;">Wyjście dźwięku (Słuchawki / Głośniki XTC / Kino 5.1.2) zmienisz w zakładce Ustawienia.</span>
+            </div>
+          </div>
+
+          <div class="player-dock">
+            <div class="transport-timeline">
+              <button id="playBtn" class="primary" disabled>▶ Odtwórz</button>
+              <div class="yt-seek-wrap grow">
+                <div class="yt-seek-track">
+                  <div id="seekBufferFill" class="yt-seek-buffer" style="width:0%;"></div>
+                  <div id="seekPlayedFill" class="yt-seek-played" style="width:0%;"></div>
+                </div>
+                <input id="seekBar" type="range" min="0" max="100" value="0" step="0.1" disabled />
+              </div>
+              <span id="timeLabel" class="time">0:00 / 0:00</span>
+              <span id="streamBufferBadge" class="pill" style="display:none;">Bufor: 0%</span>
+              <button id="fullscreenBtn" disabled>Pełny ekran</button>
+            </div>
+
+            <div class="transport-controls">
+              <div class="row">
+                <button id="mode3dBtn" class="active">Atmos 3D: WŁ</button>
+                <button id="heightBtn" class="height-active">Górne kanały: WŁ</button>
+                <button id="soloHeightBtn">Tylko góra (SOLO)</button>
+                <button id="reverbBtn" class="active">Pogłos kina: WŁ</button>
+              </div>
+              <div class="row" style="font-size:12px; color:var(--text-muted); min-width:240px;">
+                <span style="white-space:nowrap;">Góra Atmos: <strong id="heightBoostVal" style="color:var(--text); font-family:var(--font-mono);">+9 dB</strong></span>
+                <input id="heightBoost" type="range" min="0" max="18" step="1" value="9" class="grow" />
+              </div>
+            </div>
+
+            <div class="status-bar">
+              <span id="statusText">Gotowy. Wybierz plik z biblioteki poniżej.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- File Explorer Library -->
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Biblioteka plików (.myatmos) oraz odtwarzanie zwykłych MP4/MKV na żywo</div>
+            <div class="row">
+              <button id="openLiveMp4Btn" class="primary">Otwórz zwykły MP4/MKV (na żywo)</button>
+              <button id="playerGdriveBtn">Dysk Google (Filmy)</button>
+              <button id="goToConvertBtn">Konwertowanie i wykresy 8ch</button>
+              <button id="goToDubbingBtn">Dodaj Polski Dubbing</button>
+              <button id="playerShazamBtn" title="Rozpoznaj piosenkę lecącą w aktualnej scenie (ShazamIO)">🎵 Jaka to piosenka?</button>
+              <label class="file-btn">
+                Otwórz plik z urządzenia...
+                <input type="file" id="localFileInput" accept=".myatmos,.zip" />
+              </label>
+            </div>
+          </div>
+          <div id="playerShazamResult" class="hint" style="margin:0 0 8px;"></div>
+          <div id="libraryList" class="library-list">
+            <div class="hint" style="padding:10px;">Ładowanie biblioteki...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 2: KONWERTOWANIE + WYKRESY 8 KANAŁÓW 5.1.2               -->
+      <!-- ============================================================ -->
+      <div id="v2PageConvert" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Konwertowanie Filmów 5.1.2 + Mapa 8 Kanałów</h1>
+            <p class="page-subtitle">Dekodowanie Atmos (Cavern 5.1.2), sprzętowa kompresja wideo GPU NVENC oraz wykresy aktywności 5.1 + kanałów górnych</p>
+          </div>
+          <div class="row">
+            <span class="pill" id="cvDecoderPill">Cavern / FFmpeg</span>
+            <span class="pill" id="cvStatusPill">Gotowy</span>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">1. Konwertuj nowy film z dysku (MKV / MP4 → .myatmos 5.1.2)</div>
+            <div class="row">
+              <select id="pcVideoModeSelect" aria-label="Tryb kompresji wideo GPU NVENC">
+                <option value="copy">Wideo: Oryginał 1:1 (bez rekompresji)</option>
+                <option value="h264_hq">Wideo: NVENC H.264 HQ (CQ 23 • ~2× mniejszy)</option>
+                <option value="h264_compact" selected>Wideo: NVENC H.264 Kompakt (CQ 27 • ~3–4× mniejszy)</option>
+                <option value="h264_mobile">Wideo: NVENC H.264 Mobilny 720p (~5× mniejszy)</option>
+                <option value="hevc_compact">Wideo: NVENC HEVC / H.265 (CQ 27 • max kompresja)</option>
+              </select>
+              <button id="pickPcMovieBtn" class="primary">Wybierz film i konwertuj...</button>
+            </div>
+          </div>
+          <div id="convertBanner" class="hint" style="margin-top:0;"></div>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">2. Eksportuj z .myatmos → zwykłe 5.1 lub Stereo (MP4)</div>
+            <div class="row">
+              <select id="cvExportFileSelect" aria-label="Wybierz plik .myatmos do eksportu"></select>
+              <select id="cvExportLayoutSelect" aria-label="Wybierz format dźwięku">
+                <option value="5.1">Zwykłe 5.1 (Dolby Digital AC-3 448k • MP4)</option>
+                <option value="stereo">Stereo 2.0 (AAC 256k • MP4)</option>
+              </select>
+              <button id="cvExportBtn" class="primary">Konwertuj z .myatmos</button>
+              <button id="cvOpenExportBtn">Otwórz folder</button>
+            </div>
+          </div>
+          <div id="cvExportStatus" class="hint" style="margin-top:0;">Gotowe pliki zapisują się w folderze <code>Wideo\MyAtmos_Export</code> (obraz kopiowany bezstratnie 1:1).</div>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">3. Wykresy aktywności wszystkich 8 kanałów (5.1 + Górne Atmos)</div>
+            <div class="row">
+              <select id="cvLibrarySelect" aria-label="Wybierz film z biblioteki do analizy 8 kanałów"></select>
+              <button id="cvAnalyzeBtn" class="primary">Analizuj 8 kanałów</button>
+              <button id="cvCompressBtn">Kompresuj wybrany (GPU)</button>
+            </div>
+          </div>
+
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <div class="row" id="cvFilterBtns">
+              <button class="cv-filter-btn active" data-cv-filter="all">Wszystkie 8 kanałów</button>
+              <button class="cv-filter-btn" data-cv-filter="bed">Tylko 5.1 (FL, FR, C, LFE, SL, SR)</button>
+              <button class="cv-filter-btn" data-cv-filter="top">Tylko Górne (TopL, TopR)</button>
+            </div>
+            <span class="pill" id="cvSummaryBadge">Wybierz film do analizy</span>
+          </div>
+
+          <div class="hint" id="cvChartMeta" style="margin:0 0 8px;">Każdy kanał 5.1.2 ma własny wykres aktywności w czasie (0–100%).</div>
+          <div id="cvPerChannelGrid" class="cv-charts-grid"></div>
+
+          <div class="ad-chart-box">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+              <span style="font-size:12px; font-weight:600;">Podsumowanie: Baza 5.1 vs Kanały górne (TopL / TopR)</span>
+              <span class="pill" id="cvTopRatioBadge">Góra: —</span>
+            </div>
+            <canvas id="cvHeightCanvas" width="960" height="140"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 3: PODGLĄD DŹWIĘKU 3D (NA ŻYWO + ZWALNIANIE / PĘTLA)     -->
+      <!-- ============================================================ -->
+      <div id="v2PageMonitor" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Podgląd Dźwięku 3D (Na żywo)</h1>
+            <p class="page-subtitle">Perspektywiczny widok pokoju z góry i z przodu (styl Miksera 3D), ruch obiektów 5.1.2, zwalnianie tempa i zapętlanie</p>
+          </div>
+          <div class="row">
+            <span class="pill" id="monLiveBadge">Oczekiwanie na dźwięk</span>
+            <button id="monPlayBtn" class="primary">▶ Odtwórz / Pauza</button>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Sterowanie podglądem (zwalnianie, pętla, izolacja góry)</div>
+            <div class="row">
+              <label class="row" style="font-size:12px; color:var(--text-muted); gap:6px;">
+                <span>Prędkość / Zwalnianie:</span>
+                <select id="monSpeedSelect" aria-label="Prędkość odtwarzania">
+                  <option value="0.25">0.25× (Bardzo wolno)</option>
+                  <option value="0.5">0.5× (Wolno)</option>
+                  <option value="0.75">0.75×</option>
+                  <option value="1" selected>1.0× (Normalnie)</option>
+                  <option value="1.25">1.25×</option>
+                  <option value="1.5">1.5×</option>
+                </select>
+              </label>
+              <button id="monLoopBtn">Pętla: WYŁ</button>
+              <button id="monSoloTopBtn">Tylko góra (SOLO)</button>
+            </div>
+          </div>
+
+          <div class="mixer-views" style="margin-top:8px;">
+            <div class="mixer-view-box">
+              <div class="mixer-view-title">Widok z góry (X / Z — Przód, Tył, Boki)</div>
+              <canvas id="monTopCanvas" width="460" height="320"></canvas>
+            </div>
+            <div class="mixer-view-box">
+              <div class="mixer-view-title">Widok z przodu (X / Y — Podłoga vs Sufit Atmos)</div>
+              <canvas id="monFrontCanvas" width="460" height="320"></canvas>
+            </div>
+          </div>
+
+          <div id="monVuGrid" class="mon-vu-grid"></div>
+        </section>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 4: MIKSER 3D                                             -->
+      <!-- ============================================================ -->
+      <div id="v2PageMixer" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Mikser Przestrzenny 3D (Live Atmos)</h1>
+            <p class="page-subtitle">Podgląd ruchu obiektów 5.1.2 na żywo z odtwarzanego filmu .myatmos (góra/dół oraz prawo/lewo/przód/tył) + własne obiekty 3D</p>
+          </div>
+          <div class="row">
+            <span class="pill" id="mxLiveMovieBadge">Brak aktywnego filmu</span>
+            <button id="mxLivePlayMovieBtn" class="primary">Odtwórz / Pauza filmu</button>
+            <button id="mxLiveResetBtn">Reset miksu</button>
+          </div>
+        </div>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Miks kanałów filmu .myatmos na żywo</div>
+            <span class="hint" style="margin:0;">Reguluje poziomy 5.1.2 w trakcie odtwarzania</span>
+          </div>
+          <div class="mixer-room-dims" style="margin-top:0; grid-template-columns:repeat(5, 1fr);">
+            <label><span>Front (FL/FR): <strong id="mxLiveFrontVal">100%</strong></span><input type="range" id="mxLiveFront" min="0" max="150" step="5" value="100" /></label>
+            <label><span>Dialogi (C): <strong id="mxLiveCenterVal">100%</strong></span><input type="range" id="mxLiveCenter" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Surround (SL/SR): <strong id="mxLiveSurroundVal">100%</strong></span><input type="range" id="mxLiveSurround" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Bas (LFE): <strong id="mxLiveLfeVal">100%</strong></span><input type="range" id="mxLiveLfe" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Sufit (TopL/R): <strong id="mxLiveHeightVal">100%</strong></span><input type="range" id="mxLiveHeight" min="0" max="200" step="5" value="100" /></label>
+          </div>
+        </section>
+
+        <section class="card" id="mixerPanel" style="display:block;">
+          <div class="panel-header">
+            <div class="panel-title">Mikser Przestrzenny 3D (Obiekty Audio)</div>
+            <div class="row">
+              <label class="file-btn primary">
+                Dodaj pliki audio...
+                <input type="file" id="mixerFileInput" accept="audio/*" multiple />
+              </label>
+              <button id="mixerAddDemoBtn">Dodaj próbkę testową</button>
+              <button id="mixerPlayAllBtn">▶ Odtwórz</button>
+              <button id="mixerStopAllBtn">⏹ Stop</button>
+            </div>
+          </div>
+
+          <p class="hint" id="mixerStatus" style="margin-top:0;">Przeciągaj punkty źródeł w widoku z góry (X/Z) i z przodu (X/Y).</p>
+
+          <div class="mixer-room-dims">
+            <label><span>Szerokość (X): <strong id="mxRoomWVal">6.0 m</strong></span><input type="range" id="mxRoomW" min="2.5" max="12.0" step="0.1" value="6.0" /></label>
+            <label><span>Długość (Z): <strong id="mxRoomDVal">6.0 m</strong></span><input type="range" id="mxRoomD" min="2.5" max="12.0" step="0.1" value="6.0" /></label>
+            <label><span>Wysokość (Y): <strong id="mxRoomHVal">3.2 m</strong></span><input type="range" id="mxRoomH" min="2.0" max="6.0" step="0.1" value="3.2" /></label>
+          </div>
+
+          <div class="mixer-views">
+            <div class="mixer-view-box">
+              <div class="mixer-view-title">Widok z góry (X / Z)</div>
+              <canvas id="mixerTopCanvas" width="360" height="300"></canvas>
+            </div>
+            <div class="mixer-view-box">
+              <div class="mixer-view-title">Widok z przodu (X / Y)</div>
+              <canvas id="mixerFrontCanvas" width="360" height="300"></canvas>
+            </div>
+          </div>
+
+          <div id="mixerInspector" class="mixer-inspector" style="display:none;">
+            <div class="row" style="justify-content: space-between;">
+              <strong id="mxSelTitle">Obiekt</strong>
+              <div class="row">
+                <button id="mxSelPlayBtn" class="primary">▶</button>
+                <button id="mxSelLoopBtn" class="active">Pętla: WŁ</button>
+                <button id="mxSelMuteBtn">Wycisz</button>
+                <button id="mxSelSoloBtn">Solo</button>
+                <button id="mxSelDeleteBtn">Usuń</button>
+              </div>
+            </div>
+            <div class="mixer-sliders-grid">
+              <label><span>Lewo / Prawo (X): <strong id="mxXVal">0.0 m</strong></span><input type="range" id="mxXSlider" min="-3" max="3" step="0.05" value="0" /></label>
+              <label><span>Góra / Dół (Y): <strong id="mxYVal">1.2 m</strong></span><input type="range" id="mxYSlider" min="0" max="3.2" step="0.05" value="1.2" /></label>
+              <label><span>Przód / Tył (Z): <strong id="mxZVal">-1.0 m</strong></span><input type="range" id="mxZSlider" min="-3" max="3" step="0.05" value="-1" /></label>
+              <label><span>Głośność: <strong id="mxVolVal">100%</strong></span><input type="range" id="mxVolSlider" min="0" max="150" step="1" value="100" /></label>
+              <label><span>Szerokość Stereo: <strong id="mxSpreadVal">0.6 m</strong></span><input type="range" id="mxSpreadSlider" min="0" max="2.5" step="0.05" value="0.6" /></label>
+            </div>
+          </div>
+
+          <div id="mixerTrackList" class="library-list"></div>
+        </section>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 3: KALIBRACJA                                            -->
+      <!-- ============================================================ -->
+      <div id="v2PageCalibration" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Kalibracja Akustyczna</h1>
+            <p class="page-subtitle">Test poszczególnych głośników 5.1.2, profil słuchawek HRTF oraz pomiar opóźnień mikrofonem</p>
+          </div>
+        </div>
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Test kanałów 5.1.2</div>
+            <div class="row">
+              <button id="toggleHeadCalBtn">Kalibracja słuchawek (HRTF)</button>
+              <button id="flyoverBtn" class="primary">Test przelotu 3D</button>
+            </div>
+          </div>
+          <div class="speaker-grid">
+            <button data-spk="FL">FL (Przód L)</button>
+            <button data-spk="C">C (Środek)</button>
+            <button data-spk="FR">FR (Przód P)</button>
+            <button data-spk="LFE">LFE (Sub)</button>
+            <button data-spk="SL">SL (Tył L)</button>
+            <button data-spk="SR">SR (Tył P)</button>
+            <button data-spk="TopL" class="top-spk">TopL (Góra L)</button>
+            <button data-spk="TopR" class="top-spk">TopR (Góra P)</button>
+          </div>
+
+          <div id="headCalBox" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+            <div class="row" style="justify-content: space-between;">
+              <strong>Kalibracja profilu uszu (widok z góry)</strong>
+              <div class="row">
+                <button id="startHeadCalBtn" class="primary">Start (6 próbek)</button>
+                <button id="replayHeadCalBtn" disabled>Powtórz</button>
+                <button id="resetEarProfileBtn">Resetuj</button>
+              </div>
+            </div>
+            <p class="hint" id="headCalStatus">Kliknij Start i wskaż na schemacie kierunek dźwięku.</p>
+            <div class="head-cal-stage" id="headCalStage">
+              <div class="head-icon">GŁOWA</div>
+              <button class="head-dir-btn" data-cal-dir="FL" style="left:18%; top:18%;">Przód L</button>
+              <button class="head-dir-btn" data-cal-dir="FR" style="left:82%; top:18%;">Przód P</button>
+              <button class="head-dir-btn top-dir" data-cal-dir="TopL" style="left:24%; top:47%;">Góra L</button>
+              <button class="head-dir-btn top-dir" data-cal-dir="TopR" style="left:76%; top:47%;">Góra P</button>
+              <button class="head-dir-btn" data-cal-dir="SL" style="left:18%; top:82%;">Tył L</button>
+              <button class="head-dir-btn" data-cal-dir="SR" style="left:82%; top:82%;">Tył P</button>
+            </div>
+            <div class="hint" id="earProfileInfo" style="text-align:center; font-family:var(--font-mono);"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Auto-Kalibracja akustyczna 5.1.2 + LFE (Mikrofon)</div>
+            <div class="row">
+              <button id="calPcMicBtn" class="primary">Kalibruj mikrofonem PC</button>
+              <button id="calPlayBtn">Puść sygnał (dyktafon)</button>
+              <label class="file-btn">
+                Wczytaj nagranie...
+                <input type="file" id="calUploadInput" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.3gp" />
+              </label>
+            </div>
+          </div>
+          <div class="row">
+            <select id="pcMicSelect" class="grow"></select>
+          </div>
+          <p class="hint" id="calStatusText">Ustaw mikrofon w miejscu odsłuchu i uruchom pomiar opóźnienia (ms), głośności góry (dB) i poziomu LFE.</p>
+        </section>
+
+        <section class="card">
+          <details class="room-drawer" id="roomDrawer">
+            <summary><span>Wirtualny pokój odsłuchowy (dla słuchawek)</span><span style="font-size:11px; color:var(--text-muted);">Rozwiń</span></summary>
+            <div class="room-body">
+              <div><canvas id="roomCanvas" width="480" height="260"></canvas></div>
+              <div class="sliders">
+                <label><span>Szerokość <em id="wVal">4.6 m</em></span><input type="range" id="roomW" min="2.5" max="9.0" step="0.1" value="4.6" /></label>
+                <label><span>Długość <em id="dVal">5.2 m</em></span><input type="range" id="roomD" min="2.5" max="10.0" step="0.1" value="5.2" /></label>
+                <label><span>Sufit <em id="hVal">2.7 m</em></span><input type="range" id="roomH" min="2.0" max="4.5" step="0.1" value="2.7" /></label>
+                <label>
+                  <span>Akustyka ścian</span>
+                  <select id="wallType">
+                    <option value="soft" selected>Miękkie (kino)</option>
+                    <option value="medium">Średnie</option>
+                    <option value="hard">Twarde</option>
+                  </select>
+                </label>
+                <button id="resetRoomBtn">Domyślne wymiary</button>
+              </div>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 4: DUBBING PL (Native Embedded AutoDub Studio 5.1.2)     -->
+      <!-- ============================================================ -->
+      <div id="v2PageDubbing" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">AutoDub Studio 5.1.2</h1>
+            <p class="page-subtitle">Separacja głosu AI (HTDemucs CUDA), wielopunktowy Auto-Sync i bezstratne pakowanie .myatmos 5.1.2</p>
+          </div>
+          <div class="row">
+            <span class="pill" id="adGpuPill">GPU: Wykrywanie...</span>
+            <span class="pill" id="adCavernPill">Cavernize 5.1.2...</span>
+            <span class="pill" id="autodubStatusPill">Sprawdzanie :8850...</span>
+            <button id="autodubReloadBtn">Odśwież silnik</button>
+          </div>
+        </div>
+
+        <div class="ad-grid">
+          <!-- LEFT: SOURCES & MIX PARAMETERS -->
+          <section class="card">
+            <div class="panel-header">
+              <div class="panel-title">01 • Źródła dźwięku i obrazu</div>
+            </div>
+
+            <div class="ad-drop-card" id="adMovieDrop">
+              <div class="row" style="justify-content: space-between;">
+                <span class="ad-role-chip">ORYGINAŁ 5.1 / 7.1 / ATMOS</span>
+                <button type="button" class="primary" id="adPickMovieBtn">Wybierz film z dysku PC</button>
+              </div>
+              <p class="hint" style="margin-top:6px;">Wskaż plik wideo lub audio (<code>.mkv</code>, <code>.mp4</code>, <code>.eac3</code>) — odczyt bez kopiowania</p>
+              <input type="text" id="adMoviePath" placeholder="Ścieżka do filmu oryginalnego..." autocomplete="off" style="width:100%; margin-top:8px;" />
+              <div class="ad-meta-tags" id="adMovieMeta" style="display:none;"></div>
+            </div>
+
+            <div class="ad-drop-card" id="adDubDrop" style="margin-top:10px;">
+              <div class="row" style="justify-content: space-between;">
+                <span class="ad-role-chip height">POLSKI DUBBING (DISNEY+ / NETFLIX)</span>
+                <button type="button" id="adPickDubBtn">Wybierz plik PL</button>
+              </div>
+              <p class="hint" style="margin-top:6px;">Upuść plik audio PL (<code>.m4a</code>, <code>.aac</code>, <code>.mp4</code>, <code>.eac3</code>) lub wybierz z dysku</p>
+              <input type="text" id="adDubPath" placeholder="Ścieżka do pliku polskiego dubbingu..." autocomplete="off" style="width:100%; margin-top:8px;" />
+              <div class="ad-meta-tags" id="adDubMeta" style="display:none;"></div>
+            </div>
+
+            <div class="panel-header" style="margin-top:16px;">
+              <div class="panel-title">02 • Parametry miksu kanału Centralnego</div>
+              <button type="button" id="adAutoAnalyzeBtn">Auto-dobór parametrów (GPU)</button>
+            </div>
+            <div id="adAutoAnalyzeNotes" class="status-bar" style="display:none; margin-bottom:10px;"></div>
+
+            <div class="ad-controls-grid">
+              <label class="ad-field full">
+                <span>Tytuł w bibliotece MyAtmos</span>
+                <input type="text" id="adTitleInput" placeholder="np. Film S01E01 (Polski Dubbing Atmos)" />
+              </label>
+
+              <label class="ad-field">
+                <span>Format wyjściowy</span>
+                <select id="adFormatSelect">
+                  <option value="myatmos">.myatmos 5.1.2 (prosto do biblioteki)</option>
+                  <option value="both">.myatmos 5.1.2 + plik .MKV</option>
+                  <option value="mkv">Tylko .MKV (wideo + PL 5.1/7.1)</option>
+                  <option value="center_wav">Tylko kanał Center (.wav 24-bit)</option>
+                </select>
+              </label>
+
+              <label class="ad-field">
+                <span>Ręczny offset (ms, opcjonalnie)</span>
+                <input type="text" id="adManualOffset" placeholder="Auto-Sync (zalecane)" />
+              </label>
+
+              <label class="ad-field">
+                <div class="row" style="justify-content:space-between;">
+                  <span>Korekta polskiego głosu</span>
+                  <strong id="adVocalGainVal" style="font-family:var(--font-mono); color:var(--text);">+0.0 dB</strong>
+                </div>
+                <input type="range" id="adVocalGain" min="-6" max="6" step="0.5" value="0" />
+              </label>
+
+              <label class="ad-field">
+                <div class="row" style="justify-content:space-between;">
+                  <span>Efekty tła w Center (EN SFX)</span>
+                  <strong id="adBgGainVal" style="font-family:var(--font-mono); color:var(--text);">0.0 dB</strong>
+                </div>
+                <input type="range" id="adBgGain" min="-9" max="3" step="0.5" value="0" />
+              </label>
+
+              <label class="ad-field full">
+                <div class="row" style="justify-content:space-between;">
+                  <span>Polski pogłos przestrzenny 5.1.2 (w miejscu echa EN)</span>
+                  <strong id="adReverbVal" style="font-family:var(--font-mono); color:var(--text);">-2.0 dB</strong>
+                </div>
+                <input type="range" id="adReverbSlider" min="-10" max="4" step="0.5" value="-2" />
+              </label>
+              <label class="ad-field full">
+                <span>Kompresja obrazu wideo (GPU RTX NVENC — audio 5.1.2 bez zmian)</span>
+                <select id="adVideoModeSelect">
+                  <option value="copy">Oryginał 1:1 (kopia strumienia bez rekompresji)</option>
+                  <option value="h264_hq">NVENC H.264 HQ (CQ 23 • ~2× mniejszy)</option>
+                  <option value="h264_compact">NVENC H.264 Kompakt (CQ 27 • ~3–4× mniejszy)</option>
+                  <option value="h264_mobile">NVENC H.264 Mobilny 720p (~5× mniejszy)</option>
+                  <option value="hevc_compact">NVENC HEVC / H.265 (CQ 27 • max kompresja)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="ad-toggles">
+              <label class="ad-check"><input type="checkbox" id="adSpatialReverbCheck" checked /><span><strong>Hybryda 5.1.2:</strong> usuń angielskie echo z FL/FR/SL/SR/Top i dodaj polski pogłos</span></label>
+              <label class="ad-check"><input type="checkbox" id="adAutoLevelCheck" checked /><span>Auto-wyrównanie głośności mowy (LUFS do oryginału)</span></label>
+              <label class="ad-check"><input type="checkbox" id="adMuteIntroCheck" checked /><span>Wycisz lektora wstępu („Oryginalna produkcja…”)</span></label>
+              <label class="ad-check"><input type="checkbox" id="adMuteCreditsCheck" /><span>Wycisz lektora napisów końcowych</span></label>
+              <label class="ad-check"><input type="checkbox" id="adHqModeCheck" /><span>Tryb Ultra-HQ separacji Demucs (2x dokładniejszy)</span></label>
+            </div>
+
+            <button type="button" class="primary ad-launch-btn" id="adStartBtn">
+              Uruchom Auto-Dubbing 5.1.2
+            </button>
+          </section>
+
+          <!-- RIGHT: TOPOLOGY, PROGRESS & CHARTS -->
+          <section class="card">
+            <div class="panel-header">
+              <div class="panel-title">03 • Topologia 5.1.2 i telemetria synchronizacji</div>
+            </div>
+
+            <div class="ad-topology">
+              <div class="ad-spk"><strong>FL</strong><small>Atmos + PL Echo</small></div>
+              <div class="ad-spk is-center"><strong>C</strong><small>PL Głos + EN SFX</small></div>
+              <div class="ad-spk"><strong>FR</strong><small>Atmos + PL Echo</small></div>
+              <div class="ad-spk is-top"><strong>TopL</strong><small>Sufit Atmos L</small></div>
+              <div class="ad-spk"><strong>LFE</strong><small>Subwoofer</small></div>
+              <div class="ad-spk is-top"><strong>TopR</strong><small>Sufit Atmos P</small></div>
+              <div class="ad-spk"><strong>SL</strong><small>Surround L</small></div>
+              <div class="ad-spk"><strong>5.1.2</strong><small>Słuchacz</small></div>
+              <div class="ad-spk"><strong>SR</strong><small>Surround P</small></div>
+            </div>
+
+            <div class="ad-console" id="adStatusConsole">
+              <div class="row" style="justify-content:space-between; align-items:flex-start;">
+                <div>
+                  <div style="font-weight:600; font-size:13.5px;" id="adStageTitle">Gotowy do pracy</div>
+                  <div class="hint" id="adStageDetail" style="margin-top:2px;">Wybierz film oraz polskie audio, aby rozpocząć.</div>
+                </div>
+                <div class="ad-pct" id="adPctReadout">0%</div>
+              </div>
+              <div class="ad-progress-track">
+                <div class="ad-progress-fill" id="adProgressFill" style="width:0%;"></div>
+              </div>
+              <div class="ad-metrics">
+                <div><span>Czas pracy</span><strong id="adMetricTime">0.0 s</strong></div>
+                <div><span>Offset główny</span><strong id="adMetricOffset">—</strong></div>
+                <div><span>Wzmocnienie PL</span><strong id="adMetricGain">—</strong></div>
+                <div><span>Szczyt Center</span><strong id="adMetricPeak">—</strong></div>
+              </div>
+            </div>
+
+            <div class="ad-chart-box">
+              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                <span style="font-size:12px; font-weight:600;">Mapa dopasowania opóźnień (Auto-Sync)</span>
+                <span class="pill" id="adAnchorBadge">Oczekiwanie</span>
+              </div>
+              <canvas id="adSyncCanvas" width="600" height="150"></canvas>
+              <p class="hint" id="adSyncSummary">Algorytm analizuje muzykę, efekty i dialogi w całym filmie, korygując inne intro i dryf FPS.</p>
+            </div>
+
+            <div class="ad-chart-box">
+              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                <span style="font-size:12px; font-weight:600;">Aktywność kanałów górnych Atmos TopL/TopR (0..1)</span>
+                <span class="pill" id="adHeightBadge">Oczekiwanie</span>
+              </div>
+              <canvas id="adHeightCanvas" width="600" height="130"></canvas>
+              <p class="hint" id="adHeightSummary">Pokazuje momenty aktywności głośników sufitowych (0 = cisza, 1 = pełna góra).</p>
+            </div>
+
+            <div id="adOutputsBox" style="display:none; margin-top:12px;">
+              <div class="panel-title" style="margin-bottom:6px;">Gotowe pliki wyjściowe</div>
+              <div id="adOutputsList" class="library-list" style="margin-top:0;"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 5: LEKTOR AI (NATYWNY LEKTOR STUDIO GPU 100% OFFLINE)    -->
+      <!-- ============================================================ -->
+      <div id="v2PageLektor" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Lektor AI — 100% Offline GPU</h1>
+            <p class="page-subtitle">Polski lektor filmowy na RTX 4060 Ti (faster-whisper → Bielik Ollama → XTTS v2 → kinowy sidechain ducking)</p>
+          </div>
+          <div class="row">
+            <span class="pill" id="lkGpuBadge">GPU: łączenie...</span>
+            <span class="pill" id="lkModelsBadge">Modele: ...</span>
+            <span class="pill" id="lkStatePill">Bezczynny</span>
+            <button id="lkRefreshBtn">Odśwież</button>
+          </div>
+        </div>
+
+        <div class="lk-subtabs" role="tablist" aria-label="Widoki Lektor AI">
+          <button class="lk-subtab active" data-lk-view="new" role="tab" aria-selected="true">Nowy film</button>
+          <button class="lk-subtab" data-lk-view="jobs" role="tab" aria-selected="false">Historia i wznawianie</button>
+          <button class="lk-subtab" data-lk-view="voices" role="tab" aria-selected="false">Głosy lektora</button>
+          <button class="lk-subtab" data-lk-view="settings" role="tab" aria-selected="false">Ustawienia i modele</button>
+        </div>
+
+        <div id="lkWarningBanner" class="lk-banner" style="display:none;"></div>
+
+        <!-- SUBVIEW 1: NOWY FILM -->
+        <div id="lkViewNew" class="lk-subview active">
+          <div class="ad-grid">
+            <section class="card">
+              <div class="panel-header">
+                <div class="panel-title">1. Plik filmowy i parametry lektora</div>
+                <button id="lkPickVideoBtn" class="primary">Wybierz film (MKV / MP4)</button>
+              </div>
+
+              <div class="lk-field-group">
+                <label class="lk-label" for="lkInputPath">Ścieżka pliku źródłowego</label>
+                <div class="row">
+                  <input id="lkInputPath" type="text" class="grow" placeholder="Kliknij Wybierz film lub wklej pełną ścieżkę do MKV/MP4..." />
+                  <button id="lkProbeBtn">Analizuj</button>
+                </div>
+                <div id="lkProbeInfo" class="hint">Wybierz film z dysku — wideo zostanie skopiowane bezstratnie (-c:v copy).</div>
+              </div>
+
+              <div class="ad-controls-grid" style="margin-top:12px;">
+                <label class="lk-field">
+                  <span>Głos lektora (XTTS v2)</span>
+                  <select id="lkVoiceSelect"></select>
+                </label>
+                <label class="lk-field">
+                  <span>Ścieżka audio źródłowa</span>
+                  <select id="lkAudioStreamSelect"><option value="0">Domyślna (strumień #0)</option></select>
+                </label>
+                <label class="lk-field">
+                  <span>Język oryginału</span>
+                  <select id="lkLanguageSelect">
+                    <option value="auto">Automatyczne wykrywanie</option>
+                    <option value="en">Angielski (EN)</option>
+                    <option value="de">Niemiecki (DE)</option>
+                    <option value="fr">Francuski (FR)</option>
+                    <option value="es">Hiszpański (ES)</option>
+                    <option value="ja">Japoński (JA)</option>
+                    <option value="ko">Koreański (KO)</option>
+                  </select>
+                </label>
+                <label class="lk-field">
+                  <span>Wyciszenie tła (sidechain ducking)</span>
+                  <select id="lkDuckingSelect">
+                    <option value="light">Lekkie (-5 dB)</option>
+                    <option value="medium" selected>Kinowe (-7 dB, zalecane)</option>
+                    <option value="strong">Mocne (-11 dB)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="lk-field-group" style="margin-top:12px;">
+                <div class="row" style="justify-content:space-between;">
+                  <label class="lk-label" for="lkBgGainSlider">Podbicie tła filmowego (downmix 5.1 → stereo)</label>
+                  <strong id="lkBgGainVal" style="font-family:var(--font-mono); font-size:12px;">+5.0 dB</strong>
+                </div>
+                <input id="lkBgGainSlider" type="range" min="-6" max="10" step="0.5" value="5" style="width:100%;" />
+              </div>
+
+              <div class="lk-field-group" style="margin-top:12px;">
+                <label class="lk-label" for="lkOutputDir">Folder wyjściowy</label>
+                <div class="row">
+                  <input id="lkOutputDir" type="text" class="grow" placeholder="Domyślny folder lektor_data/output" />
+                  <button id="lkPickOutputBtn">Zmień folder</button>
+                </div>
+              </div>
+
+              <label class="ad-check" style="margin-top:12px;">
+                <input id="lkKeepOriginalTrack" type="checkbox" checked />
+                <span>Zachowaj oryginalną ścieżkę audio jako drugą ścieżkę w kontenerze MKV</span>
+              </label>
+
+              <div class="row" style="margin-top:14px;">
+                <button id="lkStartBtn" class="primary grow">Uruchom generowanie lektora AI</button>
+                <button id="lkCancelBtn" class="danger" disabled>Anuluj</button>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="panel-header">
+                <div class="panel-title">2. Postęp potoku GPU (5 etapów)</div>
+                <span class="pill" id="lkActiveJobBadge">Brak aktywnego zadania</span>
+              </div>
+
+              <div id="lkStageChips" class="lk-stages">
+                <div class="lk-stage" data-stage="extract">1. Ekstrakcja audio</div>
+                <div class="lk-stage" data-stage="transcribe">2. Transkrypcja Whisper</div>
+                <div class="lk-stage" data-stage="translate">3. Tłumaczenie Bielik</div>
+                <div class="lk-stage" data-stage="tts">4. Synteza XTTS v2</div>
+                <div class="lk-stage" data-stage="mix">5. Miks i eksport</div>
+              </div>
+
+              <div class="ad-console" id="lkConsoleBox">
+                <div class="row" style="justify-content:space-between;">
+                  <strong id="lkStageTitle">Gotowy do pracy</strong>
+                  <span class="ad-pct" id="lkProgressPct">0%</span>
+                </div>
+                <div class="ad-progress-track">
+                  <div class="ad-progress-fill" id="lkProgressBar" style="width:0%;"></div>
+                </div>
+                <div id="lkProgressDetail" class="hint" style="margin-top:0;">Wybierz film i kliknij Uruchom. Checkpointy zapisują się po każdym etapie (wznawianie bez straty pracy).</div>
+              </div>
+
+              <div class="lk-live-box">
+                <div class="lk-live-label">Bieżąca kwestia / log potoku</div>
+                <div id="lkLiveLine" class="lk-live-text">Oczekiwanie na rozpoczęcie...</div>
+              </div>
+
+              <div id="lkDoneActions" class="row" style="display:none; margin-top:12px;">
+                <button id="lkOpenOutputBtn" class="primary">Otwórz folder wyjściowy</button>
+                <button id="lkPlayOutputBtn">Odtwórz gotowy film</button>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- SUBVIEW 2: HISTORIA I WZNAWIANIE -->
+        <div id="lkViewJobs" class="lk-subview">
+          <section class="card">
+            <div class="panel-header">
+              <div class="panel-title">Historia zadań i checkpointy do wznowienia</div>
+              <button id="lkReloadJobsBtn">Odśwież listę</button>
+            </div>
+            <div id="lkJobsList" class="library-list">
+              <div class="hint">Ładowanie historii zadań...</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- SUBVIEW 3: GŁOSY LEKTORA -->
+        <div id="lkViewVoices" class="lk-subview">
+          <div class="ad-grid">
+            <section class="card">
+              <div class="panel-header">
+                <div class="panel-title">Dodaj własny głos referencyjny (WAV / MP3 / FLAC)</div>
+              </div>
+              <div class="lk-field-group">
+                <label class="lk-label" for="lkVoiceName">Nazwa głosu</label>
+                <input id="lkVoiceName" type="text" placeholder="np. Lektor Dokumentalny" />
+              </div>
+              <div class="lk-field-group" style="margin-top:10px;">
+                <label class="lk-label" for="lkVoiceNotes">Opis / notatka (opcjonalnie)</label>
+                <input id="lkVoiceNotes" type="text" placeholder="np. Spokojny męski baryton, 15s czystej mowy" />
+              </div>
+              <div class="lk-field-group" style="margin-top:10px;">
+                <label class="lk-label" for="lkVoiceFile">Próbka audio (6–30 s czystego głosu bez muzyki, max 50 MB)</label>
+                <input id="lkVoiceFile" type="file" accept=".wav,.mp3,.flac,.ogg,.m4a,.opus" />
+              </div>
+              <div class="row" style="margin-top:12px;">
+                <button id="lkImportVoiceBtn" class="primary">Importuj i znormalizuj (24 kHz mono)</button>
+              </div>
+              <div id="lkVoiceImportStatus" class="hint" style="margin-top:8px;">Próbka zostanie automatycznie znormalizowana do 24 kHz mono WAV dla Coqui XTTS v2.</div>
+            </section>
+
+            <section class="card">
+              <div class="panel-header">
+                <div class="panel-title">Zainstalowane głosy lektora</div>
+                <button id="lkReloadVoicesBtn">Odśwież</button>
+              </div>
+              <div id="lkVoicesList" class="library-list">
+                <div class="hint">Ładowanie głosów...</div>
+              </div>
+              <div id="lkPreviewBox" style="display:none; margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+                <div class="hint" id="lkPreviewLabel" style="margin-bottom:6px;">Odsłuch próbki głosu:</div>
+                <audio id="lkPreviewAudio" controls style="width:100%;"></audio>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- SUBVIEW 4: USTAWIENIA I MODELE -->
+        <div id="lkViewSettings" class="lk-subview">
+          <div class="ad-grid">
+            <section class="card">
+              <div class="panel-header">
+                <div class="panel-title">Status lokalnych modeli AI (100% Offline)</div>
+                <button id="lkDownloadModelsBtn" class="primary">Pobierz brakujące modele</button>
+              </div>
+              <div id="lkModelsList" class="library-list">
+                <div class="hint">Sprawdzanie modeli (Whisper, Ollama Bielik, XTTS v2)...</div>
+              </div>
+              <div id="lkDownloadStatus" class="hint" style="margin-top:8px;"></div>
+            </section>
+
+            <section class="card">
+              <div class="panel-header">
+                <div class="panel-title">Domyślne ustawienia silnika Lektor AI</div>
+                <button id="lkSaveSettingsBtn" class="primary">Zapisz ustawienia</button>
+              </div>
+              <div class="ad-controls-grid">
+                <label class="lk-field">
+                  <span>Model Ollama (tłumaczenie)</span>
+                  <input id="lkSetOllamaModel" type="text" />
+                </label>
+                <label class="lk-field">
+                  <span>Format wyjściowy</span>
+                  <select id="lkSetOutputFormat">
+                    <option value="mkv">MKV (zalecane — 2 ścieżki audio)</option>
+                    <option value="mp4">MP4</option>
+                  </select>
+                </label>
+                <label class="lk-field">
+                  <span>Wyciszenie tła (dB)</span>
+                  <input id="lkSetDuckingDb" type="number" step="0.5" min="-24" max="0" />
+                </label>
+                <label class="lk-field">
+                  <span>Głośność lektora (dB)</span>
+                  <input id="lkSetLektorVolDb" type="number" step="0.5" min="-12" max="12" />
+                </label>
+                <label class="lk-field">
+                  <span>Domyślny głos lektora</span>
+                  <select id="lkSetVoice"></select>
+                </label>
+                <label class="ad-check" style="align-self:end; padding-bottom:6px;">
+                  <input id="lkSetKeepOriginal" type="checkbox" checked />
+                  <span>Zachowaj oryginalną ścieżkę audio</span>
+                </label>
+              </div>
+              <div class="lk-field-group" style="margin-top:10px;">
+                <label class="lk-label" for="lkSetOutputDir">Domyślny folder wyjściowy</label>
+                <input id="lkSetOutputDir" type="text" />
+              </div>
+              <div id="lkSettingsStatus" class="hint" style="margin-top:8px;"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB 6: USTAWIENIA                                            -->
+      <!-- ============================================================ -->
+      <div id="v2PageSettings" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Ustawienia Systemu</h1>
+            <p class="page-subtitle">Konfiguracja wyjść audio (WASAPI / XTC), wybór drugiego ekranu Windows oraz pilot na telefon</p>
+          </div>
+        </div>
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Wyjście dźwięku</div>
+            <div class="row">
+              <button id="tabHeadphonesBtn" class="active">Słuchawki 3D</button>
+              <button id="deskXtcBtn">Głośniki biurkowe (XTC): WYŁ</button>
+              <button id="tabCinemaBtn">Kino 5.1.2 (Optical + Góra)</button>
+            </div>
+          </div>
+
+          <div id="deskXtcPanel" style="display:none; margin-bottom:12px; padding:12px; border-radius:4px; background:var(--bg-input); border:1px solid var(--border);">
+            <div class="row" style="justify-content: space-between;">
+              <strong>Crosstalk Cancellation (XTC / RACE)</strong>
+              <span class="pill" id="xtcMathBadge">Δt: 0.32 ms • Kąt: 73°</span>
+            </div>
+            <div class="mixer-room-dims" style="border:none; padding:8px 0 0;">
+              <label><span>Odległość: <strong id="xtcDistVal">65 cm</strong></span><input type="range" id="xtcDist" min="35" max="160" step="1" value="65" /></label>
+              <label><span>Rozstaw L–P: <strong id="xtcSpanVal">96 cm</strong></span><input type="range" id="xtcSpan" min="30" max="180" step="1" value="96" /></label>
+              <label><span>Siła XTC: <strong id="xtcStrengthVal">55%</strong></span><input type="range" id="xtcStrength" min="0" max="65" step="1" value="55" /></label>
+            </div>
+          </div>
+
+          <div id="cinemaPanel" style="display:none; padding-top:10px; border-top:1px solid var(--border);">
+            <div class="row" style="justify-content: space-between;">
+              <strong>Urządzenia wyjściowe Windows (WASAPI)</strong>
+              <div class="row">
+                <button id="playLiveAtmosBtn" class="primary">Otwórz MKV/MP4 na żywo</button>
+                <button id="refreshDevicesBtn">Odśwież karty</button>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-muted);">
+                <span>Wyjście 5.1 (Optical S/PDIF — Dolby Digital)</span>
+                <select id="opticalDevSelect"></select>
+              </label>
+              <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-muted);">
+                <span>Wyjście 2.0 (Górne kanały Atmos)</span>
+                <select id="heightDevSelect"></select>
+              </label>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; font-size:12px; color:var(--text-muted);">
+              <label style="display:flex; flex-direction:column; gap:4px;">
+                <span>Opóźnienie góry (z kalibracji): <strong id="hwDelayVal" style="color:var(--text); font-family:var(--font-mono);">+35 ms</strong></span>
+                <input id="hwDelaySlider" type="range" min="-150" max="200" step="1" value="35" />
+              </label>
+              <label style="display:flex; flex-direction:column; gap:4px;">
+                <span>Głośność góry: <strong id="hwGainVal" style="color:var(--text); font-family:var(--font-mono);">0.0 dB</strong></span>
+                <input id="hwGainSlider" type="range" min="-12" max="18" step="0.5" value="0" />
+              </label>
+            </div>
+
+            <div style="margin-top:12px; padding:10px 12px; border-radius:4px; background:var(--bg-input); border:1px solid var(--border);">
+              <div class="row" style="justify-content: space-between;">
+                <strong>Przechwytywanie na żywo (WASAPI Loopback → Optical 5.1)</strong>
+                <div class="row">
+                  <button id="liveStartBtn" class="primary">Start</button>
+                  <button id="liveStopBtn" disabled>Stop</button>
+                </div>
+              </div>
+              <div class="row" style="margin-top:8px;">
+                <select id="liveSourceSelect" class="grow"></select>
+              </div>
+              <p class="hint" id="liveStatusText">Wybierz źródło dźwięku Windows (inne niż wyjście Optical).</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Drugi ekran / Telewizor (Monitory Windows)</div>
+            <div class="row">
+              <button id="refreshDisplaysBtn">Odśwież ekrany</button>
+              <button id="openSelectedDisplayBtn" class="primary">Otwórz na wybranym ekranie</button>
+            </div>
+          </div>
+          <div class="row">
+            <select id="displaySelect" class="grow"><option value="0">Wykrywanie ekranów Windows...</option></select>
+            <button id="tvSendMyAtmosBtn">Wyślij film na Ekran 2</button>
+            <button id="tvStopBtn">Zatrzymaj</button>
+          </div>
+          <p class="hint" id="displayStatusText">Wybierz monitor lub telewizor podłączony do komputera, aby otworzyć tam pełny ekran kinowy.</p>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Chmura Google Drive i Połączenie Telefon ↔ PC</div>
+            <div class="row">
+              <span class="pill" id="gdStatusPill">Sprawdzanie...</span>
+              <button id="gdSyncNowBtn" class="primary">Synchronizuj bibliotekę na Dysk Google</button>
+            </div>
+          </div>
+          <p class="hint" id="gdStatusText" style="margin-top:0;">Każdy nowo skonwertowany film może automatycznie kopiować się do lokalnego folderu Dysku Google.</p>
+
+          <div class="lk-field-group" style="margin-top:10px;">
+            <label class="lk-label" for="gdFolderUrlInput">Link do folderu Dysk Google (MyAtmos/Filmy) — dla telefonu poza domem</label>
+            <div class="row">
+              <input id="gdFolderUrlInput" type="text" class="grow" placeholder="Wklej link https://drive.google.com/drive/folders/..." />
+              <button id="gdSaveBtn">Zapisz link</button>
+              <button id="gdOpenFolderBtn">Otwórz Dysk Google</button>
+            </div>
+          </div>
+
+          <div class="lk-field-group" style="margin-top:12px;">
+            <label class="lk-label" for="pcServerUrlInput">Aplikacja na telefon (APK): adres komputera PC w Wi-Fi (strumieniowanie biblioteki PC)</label>
+            <div class="row">
+              <input id="pcServerUrlInput" type="text" class="grow" placeholder="np. http://192.168.1.50:8800" />
+              <button id="pcServerConnectBtn" class="primary">Połącz z biblioteką PC</button>
+            </div>
+            <p class="hint" id="pcServerStatusText">Na telefonie możesz połączyć się z biblioteką PC po Wi-Fi lub wybrać plik <code>.myatmos</code> prosto z aplikacji Dysk Google (przycisk „Otwórz plik z urządzenia...” w Odtwarzaczu).</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Dodatki &amp; Moduły (Pobieraj i włączaj funkcje na żądanie)</div>
+            <button onclick="window.refreshAddonsStore && window.refreshAddonsStore()">Odśwież listę</button>
+          </div>
+          <p class="hint" style="margin-top:0;">Utrzymuj aplikację lekką — włączaj lub pobieraj tylko te moduły, których potrzebujesz (np. Dubbing PL, Lektor AI, Karaoke, AutoEQ, Shazam, Napisy AI, Upscaling 4K, mpv).</p>
+          <div id="addonsStoreGrid" class="addon-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Pilot na telefon (QR)</div>
+            <a id="remoteDirectLink" href="/remote" target="_blank" class="nav-pill">Otwórz /remote</a>
+          </div>
+          <div class="qr-box">
+            <img id="remoteQrImg" class="qr-img" alt="Kod QR Pilota" />
+            <div class="lib-meta" style="gap:4px;">
+              <div class="lib-title">Połącz telefon w tej samej sieci Wi-Fi</div>
+              <div class="lib-sub" id="remoteUrlLabel">http://localhost:8800/remote</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- TAB: MUZYKA & PRZEGLĄDARKA (EMBEDDED SPOTIFY/YT + MP3 5.1.2) -->
+      <!-- ============================================================ -->
+      <div id="v2PageMusic" class="v2-tab-page">
+        <div class="page-header" style="margin-bottom:8px;">
+          <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+            <h1 class="page-title" style="margin:0;">Muzyka &amp; Przeglądarka (5.1.2)</h1>
+            <button id="musicSubTabBrowserBtn" class="primary" style="padding:5px 12px;">🌐 Spotify / YouTube</button>
+            <button id="musicSubTabLocalBtn" style="padding:5px 12px;">🎵 MP3 / Karaoke / Wizualizacja</button>
+          </div>
+          <div class="row">
+            <span class="pill" id="musicLive512Badge">Kino 5.1.2: Gotowe</span>
+          </div>
+        </div>
+
+        <section id="musicSubPaneBrowser" class="card" style="padding:10px 12px; margin-bottom:0;">
+          <div class="panel-header" style="margin-bottom:8px;">
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
+              <button id="musicSvcSpotifyBtn" class="primary" data-music-svc="spotify">Spotify</button>
+              <button id="musicSvcYtMusicBtn" data-music-svc="ytmusic">YouTube Music</button>
+              <button id="musicSvcYtBtn" data-music-svc="youtube">YouTube</button>
+              <span style="width:1px; height:20px; background:rgba(255,255,255,0.12); margin:0 4px;"></span>
+              <button id="musicNavBackBtn" title="Wstecz" style="padding:5px 10px;">←</button>
+              <button id="musicNavFwdBtn" title="Dalej" style="padding:5px 10px;">→</button>
+              <button id="musicNavReloadBtn" title="Odśwież" style="padding:5px 10px;">↻</button>
+            </div>
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <button id="musicLive512Btn" data-running="0">Kino 5.1.2: Włącz (Wszystkie kanały)</button>
+            </div>
+          </div>
+
+          <div id="musicBrowserViewport" style="width:100%; height:calc(100vh - 215px); min-height:420px; background:#141414; border:1px solid rgba(255,255,255,0.10); border-radius:8px; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px; color:var(--text-muted); font-size:13px;">
+            <div id="musicBrowserPlaceholder">Ładowanie Spotify / YouTube w oknie aplikacji...</div>
+          </div>
+          <div id="musicBrowserStatus" class="hint" style="margin:6px 0 0;">Zaloguj się raz — dane logowania zapisują się na stałe. Przewijanie działa płynnie w samym oknie YouTube/Spotify.</div>
+        </section>
+
+        <section id="musicSubPaneLocal" class="card" style="display:none;">
+          <div class="panel-header">
+            <div class="panel-title">Odtwarzacz własnych plików MP3 / MP4 → Wszystkie 8 kanałów (5.1.2)</div>
+            <div class="row">
+              <input id="musicFileInput" type="file" accept="audio/*,video/mp4,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm" multiple style="display:none;" />
+              <select id="musicPresetSelect" aria-label="Tryb miksu 5.1.2">
+                <option value="all_channel" selected>Wszystkie kanały (Pełne 5.1.2)</option>
+                <option value="concert">Sala Koncertowa 3D</option>
+                <option value="club">Klub (Mocny Bas + Góra)</option>
+              </select>
+              <select id="musicAutoEqSelect" aria-label="AutoEQ — Profil słuchawek" title="AutoEQ: Profil korektora pod model słuchawek">
+                <option value="flat">AutoEQ: Domyślny (Flat)</option>
+                <option value="xm5">AutoEQ: Sony WH-1000XM5</option>
+                <option value="xm4">AutoEQ: Sony WH-1000XM4</option>
+                <option value="airpods2">AutoEQ: Apple AirPods Pro 2</option>
+                <option value="buds3pro">AutoEQ: Samsung Galaxy Buds3 Pro</option>
+                <option value="hyperx2">AutoEQ: HyperX Cloud II</option>
+                <option value="hd600">AutoEQ: Sennheiser HD 600</option>
+                <option value="dt770">AutoEQ: Beyerdynamic DT 770 Pro</option>
+                <option value="jbl">AutoEQ: JBL Tune / Live</option>
+                <option value="cinema_vox">AutoEQ: Kino (Głośniejsze dialogi)</option>
+              </select>
+              <button id="musicKaraokeBtn" title="Wycisza wokal w locie (działa też w Wizualizacji 3D)">🎤 Tryb Karaoke</button>
+              <button id="musicVizToggleBtn">✨ Wizualizacja 3D</button>
+              <button id="musicAddFilesBtn" class="primary">+ Dodaj MP3 / MP4</button>
+            </div>
+          </div>
+
+          <div id="musicVizBox" style="display:none; position:relative; margin-bottom:10px; border-radius:8px; overflow:hidden; border:1px solid rgba(96,205,255,0.28); background:#0a0c12;">
+            <canvas id="musicVizCanvas" width="960" height="280" style="width:100%; height:260px; display:block;"></canvas>
+            <button id="musicVizFsBtn" style="position:absolute; top:8px; right:8px; padding:4px 8px; font-size:11px;">⛶ Pełny ekran</button>
+          </div>
+
+          <video id="musicMediaEl" playsinline style="display:none; width:100%; max-height:320px; background:#000; border-radius:6px; margin-bottom:10px;"></video>
+
+          <div class="row" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+            <div id="musicNowPlaying" style="font-weight:600; font-size:13px;">Dodaj pliki MP3 / MP4 z dysku, aby puścić je na wszystkich 8 kanałach</div>
+            <span id="musicTimeLabel" style="font-family:var(--font-mono); font-size:12px; color:var(--text-muted);">0:00 / 0:00</span>
+          </div>
+
+          <input id="musicSeekBar" type="range" min="0" max="1000" value="0" style="width:100%; margin-bottom:10px;" />
+
+          <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div class="row" style="gap:6px;">
+              <button id="musicPrevBtn">⏮ Poprzedni</button>
+              <button id="musicPlayPauseBtn" class="primary">▶ Odtwórz</button>
+              <button id="musicNextBtn">⏭ Następny</button>
+            </div>
+            <div class="row" style="gap:8px; align-items:center;">
+              <span style="font-size:12px; color:var(--text-muted);">Głośność:</span>
+              <input id="musicVolSlider" type="range" min="0" max="150" value="85" style="width:120px;" />
+              <span id="musicVolVal" style="font-family:var(--font-mono); font-size:12px;">85%</span>
+            </div>
+          </div>
+
+          <div id="musicVuGrid" class="cv-metrics-grid" style="margin-bottom:12px;"></div>
+          <div id="musicPlaylist" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
+        </section>
+      </div>
+
+      <!-- Hidden hooks for backward compatibility -->
+      <button id="tabMixerBtn" style="display:none;"></button>
+    </main>
+
+    <!-- Bottom Native Status Bar -->
+    <footer class="ide-statusbar">
+      <div class="ide-statusbar-left">
+        <span class="status-dot"></span>
+        <span>AntSonic 3D • Gotowy</span>
+      </div>
+      <div class="ide-statusbar-right">
+        <span>5.1.2 HRTF / AC-3</span>
+        <span>localhost:8800</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/app.js?v=2.1"></script>
+  <script src="/converter.js?v=2.1"></script>
+  <script src="/mixer.js?v=2.1"></script>
+  <script src="/music.js?v=2.1"></script>
+  <script src="/autodub.js?v=2.1"></script>
+  <script src="/lektor.js?v=2.1"></script>
+  <script src="/i18n.js?v=2.1"></script>
+  <script src="/addons.js?v=2.1"></script>
+  <script src="/v2_ui.js?v=2.1"></script>
+</body>
+</html>

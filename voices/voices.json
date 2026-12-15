@@ -1,0 +1,28 @@
+[
+  {
+    "id": "lektor_kino_1",
+    "name": "Lektor Kino 1",
+    "description": "Klasyczny kinowy lektor — wersja 1 (3 próbki 24kHz)",
+    "clip_paths": [
+      "C:\\Users\\antek\\Desktop\\MyAtmos\\voices\\lektor_kino_1\\ref_1.wav",
+      "C:\\Users\\antek\\Desktop\\MyAtmos\\voices\\lektor_kino_1\\ref_2.wav",
+      "C:\\Users\\antek\\Desktop\\MyAtmos\\voices\\lektor_kino_1\\ref_3.wav"
+    ],
+    "is_builtin": true,
+    "speed": 1.0,
+    "temperature": 0.65
+  },
+  {
+    "id": "lektor_kino_2",
+    "name": "Lektor Kino 2",
+    "description": "Klasyczny kinowy lektor — wersja 2 (3 próbki 24kHz)",
+    "clip_paths": [
+      "C:\\Users\\antek\\Desktop\\MyAtmos\\voices\\lektor_kino_2\\ref_1.wav",
+      "C:\\Users\\antek\\Desktop\\MyAtmos\\voices\\lektor_kino_2\\ref_2.wav",
+      "C:\\Users\\antek\\Desktop\\MyAtmos\\voices\\lektor_kino_2\\ref_3.wav"
+    ],
+    "is_builtin": true,
+    "speed": 1.0,
+    "temperature": 0.65
+  }
+]

@@ -101,17 +101,21 @@ class DesktopBridge:
         self._window = None
         self._embedded_wv = None
         self._current_url = ""
+        self._last_bounds = None
 
     def attach(self, window):
         self._window = window
 
-    def _run_ui(self, fn):
+    def _run_ui(self, fn, async_call: bool = False):
         if self._window is None or getattr(self._window, "native", None) is None:
             return False
         form = self._window.native
         from System import Action
         if form.InvokeRequired:
-            form.Invoke(Action(fn))
+            if async_call:
+                form.BeginInvoke(Action(fn))
+            else:
+                form.Invoke(Action(fn))
         else:
             fn()
         return True
@@ -170,20 +174,27 @@ class DesktopBridge:
             return {"ok": False, "error": str(e)}
 
     def embed_browser_bounds(self, x: float, y: float, width: float, height: float, dpr: float = 1.0) -> dict:
+        scale = float(dpr or 1.0)
+        bounds = (
+            max(0, int(round(x * scale))),
+            max(0, int(round(y * scale))),
+            max(120, int(round(width * scale))),
+            max(120, int(round(height * scale))),
+        )
+        if bounds == self._last_bounds:
+            return {"ok": True}
+        self._last_bounds = bounds
+
         def _do():
             if self._embedded_wv is None or not self._embedded_wv.Visible:
                 return
             from System.Drawing import Point, Size
-            scale = float(dpr or 1.0)
-            px = max(0, int(round(x * scale)))
-            py = max(0, int(round(y * scale)))
-            pw = max(120, int(round(width * scale)))
-            ph = max(120, int(round(height * scale)))
+            px, py, pw, ph = bounds
             self._embedded_wv.Location = Point(px, py)
             self._embedded_wv.Size = Size(pw, ph)
 
         try:
-            self._run_ui(_do)
+            self._run_ui(_do, async_call=True)
             return {"ok": True}
         except Exception as e:
             return {"ok": False, "error": str(e)}

@@ -1,0 +1,9 @@
+{
+  "ducking_db": -7.0,
+  "lektor_volume_db": 0.0,
+  "output_format": "mkv",
+  "keep_original_track": true,
+  "ollama_model": "SpeakLeash/bielik-11b-v3.0-instruct:Q4_K_M",
+  "output_dir": "C:\\Users\\antek\\Desktop",
+  "default_voice_id": "lektor_kino_1"
+}

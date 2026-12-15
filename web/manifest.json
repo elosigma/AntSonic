@@ -1,0 +1,9 @@
+{
+  "name": "MyAtmos OS 3D",
+  "short_name": "MyAtmos",
+  "start_url": "/remote",
+  "display": "standalone",
+  "background_color": "#202020",
+  "theme_color": "#60cdff",
+  "description": "MyAtmos OS 3D — Odtwarzacz, Mikser 3D i Pilot 5.1.2 (Port 8800)"
+}

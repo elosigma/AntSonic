@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>MyAtmos Pilot — Kino 5.1.2</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="remote-shell">
+    <header class="card" style="padding:12px 14px; display:flex; align-items:center; justify-content:space-between;">
+      <strong style="font-size:14px;">MyAtmos Pilot</strong>
+      <div class="row">
+        <span class="pill">:8800</span>
+        <a href="/" class="nav-pill">Pełna apka</a>
+      </div>
+    </header>
+
+    <!-- Cinema Transport Remote -->
+    <section class="card">
+      <div class="panel-header">
+        <div class="panel-title">Sterowanie Kinem 5.1.2 na PC</div>
+      </div>
+      <div class="row">
+        <select id="rmFilmSelect" class="grow"></select>
+        <button id="rmLoadBtn">Załaduj</button>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button id="rmPlayBtn" class="primary grow" style="padding:12px; font-size:14px;">▶ Odtwórz 5.1.2</button>
+        <button id="rmStopBtn" style="padding:12px; font-size:14px;">⏹ Stop</button>
+      </div>
+      <div class="status-bar" style="margin-top:10px;">
+        <span id="rmStatus">Połączono z PC (port 8800).</span>
+      </div>
+    </section>
+
+    <!-- Second Screen Control -->
+    <section class="card">
+      <div class="panel-header">
+        <div class="panel-title">Drugi ekran (TV / Monitor)</div>
+      </div>
+      <div class="row">
+        <button id="rmSendScreenBtn" class="primary grow">Wyślij wybrany film na Ekran 2</button>
+        <button id="rmStopScreenBtn">Zatrzymaj</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const rmStatus = document.getElementById("rmStatus");
+    const rmFilmSelect = document.getElementById("rmFilmSelect");
+
+    async function loadLib() {
+      const lib = await (await fetch("/api/library")).json();
+      rmFilmSelect.innerHTML = "";
+      for (const item of lib) {
+        const o = document.createElement("option");
+        o.value = item.filename;
+        o.textContent = item.title;
+        rmFilmSelect.appendChild(o);
+      }
+    }
+
+    document.getElementById("rmLoadBtn").onclick = async () => {
+      rmStatus.textContent = "Ładowanie filmu na PC...";
+      const r = await (await fetch("/api/cinema/load", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ filename: rmFilmSelect.value })
+      })).json();
+      rmStatus.textContent = r.ok ? r.status : `Błąd: ${r.error}`;
+    };
+
+    document.getElementById("rmPlayBtn").onclick = async () => {
+      const r = await (await fetch("/api/cinema/play", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ startSec: 0 })
+      })).json();
+      rmStatus.textContent = r.ok ? r.status : `Błąd: ${r.error}`;
+    };
+
+    document.getElementById("rmStopBtn").onclick = async () => {
+      await fetch("/api/cinema/stop", { method: "POST" });
+      rmStatus.textContent = "Zatrzymano odtwarzanie na PC.";
+    };
+
+    document.getElementById("rmSendScreenBtn").onclick = async () => {
+      if (!rmFilmSelect.value) return;
+      await fetch("/api/screen/command", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ action: "play_myatmos", filename: rmFilmSelect.value })
+      });
+      rmStatus.textContent = `Wysłano ${rmFilmSelect.value} na Ekran 2.`;
+    };
+
+    document.getElementById("rmStopScreenBtn").onclick = async () => {
+      await fetch("/api/screen/command", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ action: "stop" })
+      });
+      rmStatus.textContent = "Zatrzymano Ekran 2.";
+    };
+
+    loadLib();
+  </script>
+</body>
+</html>
