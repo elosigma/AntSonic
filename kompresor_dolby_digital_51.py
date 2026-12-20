@@ -312,68 +312,46 @@ class DolbyDigital51Encoder:
         # Kolejki i bufor FIFO callbacku audio
         self.burst_queue = queue.Queue(maxsize=120)
         self.fifo_buf = np.empty((0, 2), dtype=np.int16)
+        self.use_int32_container = False
         self.stream_status_text = "NIEAKTYWNY"
 
     def start(self) -> bool:
-        """Uruchamia strumień S/PDIF w trybie WASAPI Exclusive."""
+        """Uruchamia strumień S/PDIF w trybie WASAPI Exclusive (automatycznie 16-bit lub 24/32-bit)."""
         ustaw_glosnosc_windows_100()
 
-        # Próba 1: WASAPI Exclusive z buforem 1536 próbek (standard IEC 61937)
-        try:
-            extra = sd.WasapiSettings(exclusive=True)
-            self.stream = sd.OutputStream(
-                device=self.device_id,
-                channels=2,
-                samplerate=TARGET_FS,
-                dtype="int16",
-                blocksize=AC3_FRAME_SAMPLES,
-                extra_settings=extra,
-                callback=self._audio_callback,
-            )
-            self.stream.start()
-            self.running = True
-            self.stream_status_text = "WASAPI EXCLUSIVE (Bit-Perfect OK)"
-            return True
-        except Exception as e1:
-            pass
+        attempts = [
+            ("int16", AC3_FRAME_SAMPLES, True,  False, "WASAPI EXCLUSIVE 16-bit (Bit-Perfect OK)"),
+            ("int16", 0,                 True,  False, "WASAPI EXCLUSIVE 16-bit AUTO (OK)"),
+            ("int32", AC3_FRAME_SAMPLES, True,  True,  "WASAPI EXCLUSIVE 24/32-bit (Bit-Perfect OK)"),
+            ("int32", 0,                 True,  True,  "WASAPI EXCLUSIVE 24/32-bit AUTO (OK)"),
+            ("int16", AC3_FRAME_SAMPLES, False, False, "SHARED MODE (Standardowy mikser Windows)"),
+        ]
+        last_err = None
+        for dtype_str, blk, is_excl, use_i32, label in attempts:
+            try:
+                self.use_int32_container = use_i32
+                kwargs = dict(
+                    device=self.device_id,
+                    channels=2,
+                    samplerate=TARGET_FS,
+                    dtype=dtype_str,
+                    blocksize=blk,
+                    callback=self._audio_callback,
+                )
+                if is_excl:
+                    kwargs["extra_settings"] = sd.WasapiSettings(exclusive=True)
+                self.stream = sd.OutputStream(**kwargs)
+                self.stream.start()
+                self.running = True
+                self.stream_status_text = label
+                return True
+            except Exception as exc:
+                last_err = exc
+                self.stream = None
 
-        # Próba 2: WASAPI Exclusive z auto-buforem (blocksize=0)
-        try:
-            extra = sd.WasapiSettings(exclusive=True)
-            self.stream = sd.OutputStream(
-                device=self.device_id,
-                channels=2,
-                samplerate=TARGET_FS,
-                dtype="int16",
-                blocksize=0,
-                extra_settings=extra,
-                callback=self._audio_callback,
-            )
-            self.stream.start()
-            self.running = True
-            self.stream_status_text = "WASAPI EXCLUSIVE AUTO-BUFOR (OK)"
-            return True
-        except Exception as e2:
-            pass
-
-        # Próba 3: Fallback standardowy
-        try:
-            self.stream = sd.OutputStream(
-                device=self.device_id,
-                channels=2,
-                samplerate=TARGET_FS,
-                dtype="int16",
-                blocksize=AC3_FRAME_SAMPLES,
-                callback=self._audio_callback,
-            )
-            self.stream.start()
-            self.running = True
-            self.stream_status_text = "SHARED MODE (Standardowy mikser Windows)"
-            return True
-        except Exception as e3:
-            self.stream_status_text = f"BLAD: {e3}"
-            self.running = False
-            return False
+        self.stream_status_text = f"BLAD: {last_err}"
+        self.running = False
+        return False
 
     def stop(self):
         """Zatrzymuje strumień i zwalnia zasoby karty dźwiękowej."""
@@ -408,7 +386,11 @@ class DolbyDigital51Encoder:
                 else:
                     self.fifo_buf = next_burst
 
-            outdata[:] = self.fifo_buf[:frames]
+            chunk = self.fifo_buf[:frames]
+            if self.use_int32_container:
+                outdata[:] = chunk.astype(np.int32) << 16
+            else:
+                outdata[:] = chunk
             self.fifo_buf = self.fifo_buf[frames:]
 
     def encode_pcm6_to_bursts(self, pcm6_48k: np.ndarray) -> Optional[np.ndarray]:

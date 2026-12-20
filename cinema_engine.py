@@ -8,6 +8,7 @@ MyAtmos Cinema 5.1.2 Engine & Auto-Calibration
 
 import json
 import math
+import os
 import queue
 import subprocess
 import tempfile
@@ -30,7 +31,17 @@ from kompresor_dolby_digital_51 import (
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-CALIBRATION_FILE = BASE_DIR / "calibration.json"
+
+
+def _get_calibration_file() -> Path:
+    base = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir())
+    d = base / "AntForge Technology" / "MyAtmosOS"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "calibration.json"
+
+
+CALIBRATION_FILE = _get_calibration_file()
+LEGACY_CALIBRATION_FILE = BASE_DIR / "calibration.json"
 
 
 def list_input_devices() -> list[dict]:
@@ -108,26 +119,70 @@ def list_output_devices() -> list[dict]:
     return items
 
 
+def _match_device_id_by_name(name: str) -> Optional[int]:
+    if not name:
+        return None
+    low = name.strip().lower()
+    try:
+        for d in list_output_devices():
+            if d["name"].strip().lower() == low:
+                return int(d["id"])
+        for d in list_output_devices():
+            if low in d["name"].strip().lower() or d["name"].strip().lower() in low:
+                return int(d["id"])
+    except Exception:
+        pass
+    return None
+
+
+def _get_device_name(dev_id: Optional[int]) -> str:
+    if dev_id is None:
+        return ""
+    try:
+        for d in list_output_devices():
+            if int(d["id"]) == int(dev_id):
+                return str(d["name"])
+    except Exception:
+        pass
+    return ""
+
+
 def load_saved_calibration() -> dict:
     default = {
         "opticalDeviceId": dopasuj_urzadzenie_spdif(""),
+        "opticalDeviceName": "",
         "heightDeviceId": None,
+        "heightDeviceName": "",
         "heightDelayMs": 35.0,
         "heightGainDb": 0.0,
         "calibrated": False,
         "lastMeasureInfo": "",
     }
-    if CALIBRATION_FILE.is_file():
-        try:
-            saved = json.loads(CALIBRATION_FILE.read_text(encoding="utf-8"))
-            default.update(saved)
-        except Exception:
-            pass
+    for cand in (_get_calibration_file(), LEGACY_CALIBRATION_FILE):
+        if cand.is_file():
+            try:
+                saved = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(saved, dict):
+                    default.update(saved)
+                    break
+            except Exception:
+                continue
+
+    # Re-resolve device IDs by saved name in case Windows shifted WASAPI indices after reboot
+    if default.get("opticalDeviceName"):
+        matched = _match_device_id_by_name(default["opticalDeviceName"])
+        if matched is not None:
+            default["opticalDeviceId"] = matched
+    if default.get("heightDeviceName"):
+        matched_h = _match_device_id_by_name(default["heightDeviceName"])
+        if matched_h is not None:
+            default["heightDeviceId"] = matched_h
     return default
 
 
 def save_calibration(data: dict):
-    CALIBRATION_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    out = _get_calibration_file()
+    out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def generate_calibration_chirp(duration_sec: float = 0.09, f0: float = 700.0, f1: float = 3400.0) -> np.ndarray:
@@ -307,15 +362,30 @@ class Cinema512Engine:
         height_gain_db: Optional[float] = None,
     ) -> dict:
         with self.lock:
+            changed_dev = False
             if optical_id is not None:
-                self.config["opticalDeviceId"] = int(optical_id)
+                new_opt = int(optical_id)
+                if new_opt != self.config.get("opticalDeviceId"):
+                    changed_dev = True
+                self.config["opticalDeviceId"] = new_opt
+                self.config["opticalDeviceName"] = _get_device_name(new_opt)
             if height_id is not None:
-                self.config["heightDeviceId"] = int(height_id) if str(height_id) != "" else None
+                new_h = int(height_id) if str(height_id) != "" else None
+                if new_h != self.config.get("heightDeviceId"):
+                    changed_dev = True
+                self.config["heightDeviceId"] = new_h
+                self.config["heightDeviceName"] = _get_device_name(new_h) if new_h is not None else ""
             if height_delay_ms is not None:
                 self.config["heightDelayMs"] = float(height_delay_ms)
             if height_gain_db is not None:
                 self.config["heightGainDb"] = float(height_gain_db)
             save_calibration(self.config)
+            if changed_dev and self.optical_encoder is not None:
+                try:
+                    self.optical_encoder.stop()
+                except Exception:
+                    pass
+                self.optical_encoder = None
             return dict(self.config)
 
     def _height_callback(self, outdata: np.ndarray, frames: int, time_info, status):

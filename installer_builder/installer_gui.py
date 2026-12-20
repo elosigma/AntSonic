@@ -612,8 +612,9 @@ class InstallerApp(tk.Tk):
                 self.log("[Python] Pobieram Python 3.11.9 z python.org...", 18)
                 urllib.request.urlretrieve(PYTHON_INSTALLER_URL, py_setup)
             self.log("[Python] Instaluję Python 3.11.9 w tle (tryb cichy)...", 24)
+            install_all = "InstallAllUsers=1" if is_admin() else "InstallAllUsers=0"
             subprocess.run(
-                [str(py_setup), "/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_test=0"],
+                [str(py_setup), "/quiet", install_all, "PrependPath=1", "Include_test=0"],
                 check=True, creationflags=CREATE_NO_WINDOW,
             )
         py_exe = find_system_python()
