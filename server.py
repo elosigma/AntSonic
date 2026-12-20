@@ -677,6 +677,23 @@ def pick_movie_dialog() -> str:
         val = os.environ.get(k, "")
         if val and ("_MEI" in val or not os.path.isdir(val)):
             os.environ.pop(k, None)
+    if os.name == "nt":
+        ps = (
+            "Add-Type -AssemblyName System.Windows.Forms; "
+            "$f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $f.StartPosition = 'CenterScreen'; "
+            "$d = New-Object System.Windows.Forms.OpenFileDialog; "
+            "$d.Title = 'Wybierz film (MKV / MP4 / Dolby Atmos)'; "
+            "$d.Filter = 'Filmy i audio|*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.m4a;*.wav;*.flac|Wszystkie pliki|*.*'; "
+            "if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.FileName) }; "
+            "$f.Dispose()"
+        )
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-STA", "-Command", ps],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=CREATE_NO_WINDOW,
+        )
+        return (res.stdout or "").strip()
+
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -694,20 +711,7 @@ def pick_movie_dialog() -> str:
         root.destroy()
         return path or ""
     except Exception:
-        if os.name != "nt":
-            return ""
-        ps = (
-            "Add-Type -AssemblyName System.Windows.Forms; "
-            "$d = New-Object System.Windows.Forms.OpenFileDialog; "
-            "$d.Title = 'Wybierz film (MKV / MP4 / Dolby Atmos)'; "
-            "$d.Filter = 'Filmy i audio|*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.m4a;*.wav;*.flac|Wszystkie pliki|*.*'; "
-            "if ($d.ShowDialog() -eq 'OK') { [Console]::Out.Write($d.FileName) }"
-        )
-        res = subprocess.run(
-            ["powershell", "-NoProfile", "-STA", "-Command", ps],
-            capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
-        )
-        return (res.stdout or "").strip()
+        return ""
 
 
 def run_conversion_job(in_path: Path, video_mode: str = "copy"):
