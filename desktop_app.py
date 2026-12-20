@@ -229,6 +229,21 @@ class DesktopBridge:
             return {"ok": False, "error": str(e)}
 
 
+    def dispose(self):
+        def _do():
+            if self._embedded_wv is not None:
+                try:
+                    self._embedded_wv.Visible = False
+                    self._embedded_wv.Dispose()
+                except Exception:
+                    pass
+                self._embedded_wv = None
+        try:
+            self._run_ui(_do)
+        except Exception:
+            pass
+
+
 def main():
     app_dir = find_app_dir()
     server_proc = None
@@ -270,6 +285,7 @@ def main():
             js_api=bridge,
         )
         bridge.attach(win)
+        win.events.closing += lambda: bridge.dispose()
         webview.start(
             gui="edgechromium",
             private_mode=False,
