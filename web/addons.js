@@ -153,10 +153,16 @@
       const vid = $("videoEl");
       const ts = vid ? Number(vid.currentTime || 0) : 0;
       if (!fn) {
-        if (out) out.textContent = "Najpierw uruchom film z biblioteki.";
+        if (out) {
+          out.style.display = "block";
+          out.textContent = "Aby rozpoznać utwór (ShazamIO), uruchom film z biblioteki lub utwór w odtwarzaczu.";
+        }
         return;
       }
-      if (out) out.textContent = "Rozpoznawanie piosenki w tej scenie...";
+      if (out) {
+        out.style.display = "block";
+        out.textContent = "Rozpoznawanie piosenki w tej scenie...";
+      }
       try {
         const r = await fetch("/api/addons/shazam", {
           method: "POST",

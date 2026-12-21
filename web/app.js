@@ -175,7 +175,23 @@ function buildAudioGraph() {
 
   state.masterGain = ctx.createGain();
   state.masterGain.gain.value = 1.0;
-  state.masterGain.connect(ctx.destination);
+
+  // 5-band AutoEQ headphone correction chain (shared with Headphones & Head Tracking tab)
+  const eqFreqs = [60, 250, 1000, 4000, 10000];
+  state.autoEqNodes = eqFreqs.map((freq, idx) => {
+    const f = ctx.createBiquadFilter();
+    f.type = idx === 0 ? "lowshelf" : (idx === eqFreqs.length - 1 ? "highshelf" : "peaking");
+    f.frequency.value = freq;
+    f.Q.value = 1.0;
+    f.gain.value = 0;
+    return f;
+  });
+  let eqTail = state.masterGain;
+  state.autoEqNodes.forEach((f) => { eqTail.connect(f); eqTail = f; });
+  eqTail.connect(ctx.destination);
+  if (typeof window.applyMovieAutoEq === "function") {
+    window.applyMovieAutoEq(localStorage.getItem("antsonic_autoeq_profile") || "flat");
+  }
 
   state.spatialBus = ctx.createGain();
 
@@ -595,6 +611,9 @@ async function loadFromServer(filename) {
   try {
     stopLiveStream(true);
     state.loadedFilename = filename;
+    window._antsonicCurrentMovie = filename;
+    const npTitle = document.getElementById("playerNowPlayingTitle");
+    if (npTitle) npTitle.textContent = filename.replace(/\.myatmos$/i, "").replace(/[._]+/g, " ");
     els.statusText.textContent = `Ładowanie ${filename} z PC...`;
     const base = `/media/${encodeURIComponent(filename)}`;
     const res = await fetch(`${base}/manifest.json`);
@@ -2112,4 +2131,54 @@ window.applyVirtualRoomPositions = function (speakers, listener) {
       panner.setPosition(rx, ry, rz);
     }
   });
+};
+
+
+// ---- AntSonic v3 Global Hooks: Movie AutoEQ + Live 3D Head Tracking ----
+const _MOVIE_AUTOEQ = {
+  flat:       [ 0.0,  0.0,  0.0,  0.0,  0.0],
+  xm5:        [-2.5, -2.0,  0.8,  2.4,  1.2],
+  xm4:        [-3.2, -2.4,  0.6,  2.8,  1.5],
+  airpods2:   [-0.8, -0.5,  0.5,  1.8,  1.0],
+  buds3pro:   [-1.2, -0.6,  0.4,  1.5,  0.8],
+  hyperx2:    [-1.5, -1.0,  1.2,  2.6, -1.8],
+  hd600:      [ 3.5,  0.5, -0.5,  0.4,  1.2],
+  dt770:      [-1.0,  1.5,  0.5, -1.2, -3.5],
+  jbl:        [-2.2, -1.5,  0.8,  2.0,  1.0],
+  cinema_vox: [-1.5, -1.0,  3.5,  3.0,  0.5],
+};
+
+window.applyMovieAutoEq = function applyMovieAutoEq(profileKey) {
+  const gains = _MOVIE_AUTOEQ[profileKey] || _MOVIE_AUTOEQ.flat;
+  if (!state.audioCtx || !state.autoEqNodes || !state.autoEqNodes.length) return;
+  gains.forEach((db, idx) => {
+    if (state.autoEqNodes[idx]) {
+      state.autoEqNodes[idx].gain.setTargetAtTime(db, state.audioCtx.currentTime, 0.04);
+    }
+  });
+};
+
+window.setAntSonicHeadOrientation = function setAntSonicHeadOrientation(yawDeg, pitchDeg) {
+  if (!state.audioCtx || !state.audioCtx.listener) return;
+  const yaw = (Number(yawDeg || 0) * Math.PI) / 180;
+  const pitch = (Number(pitchDeg || 0) * Math.PI) / 180;
+  const fx = Math.sin(yaw) * Math.cos(pitch);
+  const fy = Math.sin(pitch);
+  const fz = -Math.cos(yaw) * Math.cos(pitch);
+  const ux = -Math.sin(yaw) * Math.sin(pitch);
+  const uy = Math.cos(pitch);
+  const uz = Math.cos(yaw) * Math.sin(pitch);
+
+  const l = state.audioCtx.listener;
+  const t = state.audioCtx.currentTime;
+  if (l.forwardX) {
+    l.forwardX.setTargetAtTime(fx, t, 0.02);
+    l.forwardY.setTargetAtTime(fy, t, 0.02);
+    l.forwardZ.setTargetAtTime(fz, t, 0.02);
+    l.upX.setTargetAtTime(ux, t, 0.02);
+    l.upY.setTargetAtTime(uy, t, 0.02);
+    l.upZ.setTargetAtTime(uz, t, 0.02);
+  } else if (typeof l.setOrientation === "function") {
+    l.setOrientation(fx, fy, fz, ux, uy, uz);
+  }
 };

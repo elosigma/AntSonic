@@ -4,6 +4,7 @@
   const pages = {
     player: document.getElementById("v2PagePlayer"),
     music: document.getElementById("v2PageMusic"),
+    headphones: document.getElementById("v2PageHeadphones"),
     convert: document.getElementById("v2PageConvert"),
     monitor: document.getElementById("v2PageMonitor"),
     mixer: document.getElementById("v2PageMixer"),
@@ -33,7 +34,8 @@
 
   const TAB_TITLES = {
     player: "Odtwarzacz",
-    music: "Muzyka & Przeglądarka (5.1.2)",
+    music: "Muzyka & Przeglądarka",
+    headphones: "Słuchawki & Head Tracking",
     convert: "Konwertowanie 5.1.2",
     monitor: "Podgląd dźwięku 3D",
     mixer: "Mikser 3D",
@@ -70,6 +72,9 @@
     if (tabName !== "music" && typeof window.hideEmbeddedMusicBrowser === "function") {
       window.hideEmbeddedMusicBrowser();
     }
+    if (tabName !== "music") {
+      document.body.classList.remove("music-browser-active");
+    }
 
     if (tabName === "player") {
       if ((prevTab === "dubbing" || prevTab === "lektor" || prevTab === "convert") && typeof refreshLibrary === "function") {
@@ -77,6 +82,8 @@
       }
     } else if (tabName === "music") {
       if (typeof window.initMusicTab === "function") window.initMusicTab();
+    } else if (tabName === "headphones") {
+      if (typeof window.initHeadphonesTab === "function") window.initHeadphonesTab();
     } else if (tabName === "convert") {
       if (typeof window.initConverterTab === "function") window.initConverterTab();
     } else if (tabName === "monitor") {
@@ -113,6 +120,35 @@
   if (goToConvertBtn) {
     goToConvertBtn.addEventListener("click", () => activateV2Tab("convert"));
   }
+
+  const topbarHeadphonesQuickBtn = document.getElementById("topbarHeadphonesQuickBtn");
+  if (topbarHeadphonesQuickBtn) {
+    topbarHeadphonesQuickBtn.addEventListener("click", () => activateV2Tab("headphones"));
+  }
+  const playerGoHeadphonesBtn = document.getElementById("playerGoHeadphonesBtn");
+  if (playerGoHeadphonesBtn) {
+    playerGoHeadphonesBtn.addEventListener("click", () => activateV2Tab("headphones"));
+  }
+
+  // Settings 4 clean sub-tabs
+  const settingsPanes = {
+    audio: document.getElementById("setPaneAudio"),
+    addons: document.getElementById("setPaneAddons"),
+    screens: document.getElementById("setPaneScreens"),
+    cloud: document.getElementById("setPaneCloud"),
+  };
+  document.querySelectorAll(".settings-subtab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.setPane;
+      document.querySelectorAll(".settings-subtab").forEach((b) => b.classList.toggle("active", b === btn));
+      Object.entries(settingsPanes).forEach(([k, el]) => {
+        if (el) el.classList.toggle("active", k === target);
+      });
+      if (target === "addons" && typeof window.refreshAddonsStore === "function") {
+        window.refreshAddonsStore();
+      }
+    });
+  });
 
   const autodubReloadBtn = document.getElementById("autodubReloadBtn");
   if (autodubReloadBtn) {

@@ -82,18 +82,10 @@
 
   function getViewportClipRect() {
     const vp = $("musicBrowserViewport");
-    const main = document.querySelector(".main-area");
     if (!vp) return null;
     const r = vp.getBoundingClientRect();
-    const mr = main ? main.getBoundingClientRect() : { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
-    const top = Math.max(r.top, mr.top);
-    const bottom = Math.min(r.bottom, mr.bottom);
-    const left = Math.max(r.left, mr.left);
-    const right = Math.min(r.right, mr.right);
-    const width = right - left;
-    const height = bottom - top;
-    if (width < 120 || height < 120) return null;
-    return { left, top, width, height, dpr: window.devicePixelRatio || 1 };
+    if (r.width < 120 || r.height < 120) return null;
+    return { left: r.left, top: r.top, width: r.width, height: r.height, dpr: window.devicePixelRatio || 1 };
   }
 
   async function ensureHardware512Active() {
@@ -190,14 +182,15 @@
     activeMusicSubTab = sub === "local" ? "local" : "browser";
     const brPane = $("musicSubPaneBrowser");
     const loPane = $("musicSubPaneLocal");
-    if (brPane) brPane.style.display = activeMusicSubTab === "browser" ? "block" : "none";
+    if (brPane) brPane.style.display = activeMusicSubTab === "browser" ? "flex" : "none";
     if (loPane) loPane.style.display = activeMusicSubTab === "local" ? "block" : "none";
     $("musicSubTabBrowserBtn")?.classList.toggle("primary", activeMusicSubTab === "browser");
     $("musicSubTabLocalBtn")?.classList.toggle("primary", activeMusicSubTab === "local");
+    document.body.classList.toggle("music-browser-active", isMusicTabVisible && activeMusicSubTab === "browser");
     if (activeMusicSubTab === "browser") {
       const mainArea = document.querySelector(".main-area");
       if (mainArea) mainArea.scrollTop = 0;
-      setTimeout(() => showEmbeddedService(activeService, false), 40);
+      setTimeout(() => showEmbeddedService(activeService, false), 60);
     } else if (hasNativeEmbedBridge()) {
       window.pywebview.api.embed_browser_hide().catch(() => {});
     }
@@ -205,6 +198,7 @@
 
   function hideEmbeddedMusicBrowser() {
     isMusicTabVisible = false;
+    document.body.classList.remove("music-browser-active");
     if (hasNativeEmbedBridge()) {
       window.pywebview.api.embed_browser_hide().catch(() => {});
     }
@@ -596,6 +590,35 @@
     });
     $("musicNavReloadBtn")?.addEventListener("click", () => {
       if (hasNativeEmbedBridge()) window.pywebview.api.embed_browser_nav("reload").catch(() => {});
+    });
+
+    // Open Spotify / YouTube as a separate floating desktop window
+    $("musicFloatWinBtn")?.addEventListener("click", async () => {
+      const svc = SERVICES[activeService] || SERVICES.spotify;
+      const st = $("musicBrowserStatus");
+      if (hasNativeEmbedBridge()) {
+        window.pywebview.api.embed_browser_hide().catch(() => {});
+      }
+      try {
+        const r = await fetch("/api/browser/open", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: svc.url,
+            title: `AntSonic — ${svc.name} (5.1.2)`,
+            autoAllChannel: true,
+          }),
+        });
+        const d = await r.json();
+        if (st) {
+          st.textContent = d.ok
+            ? `Otwarto ${svc.name} jako osobne pływające okno (logowanie zapisane, dźwięk 5.1.2 aktywny).`
+            : (d.error || "Nie udało się otworzyć pływającego okna.");
+        }
+        refreshLiveStatus();
+      } catch (err) {
+        if (st) st.textContent = `Błąd: ${err.message}`;
+      }
     });
 
     // Sub-tabs: Browser (full-height, no scroll fighting!) vs Local MP3 / Karaoke / Visualizer
