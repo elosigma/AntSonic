@@ -4,7 +4,8 @@
   const pages = {
     player: document.getElementById("v2PagePlayer"),
     music: document.getElementById("v2PageMusic"),
-    headphones: document.getElementById("v2PageHeadphones"),
+    addon_autoeq: document.getElementById("v2PageAddonAutoEq"),
+    addon_headtracking: document.getElementById("v2PageAddonHeadTracking"),
     convert: document.getElementById("v2PageConvert"),
     monitor: document.getElementById("v2PageMonitor"),
     mixer: document.getElementById("v2PageMixer"),
@@ -35,7 +36,8 @@
   const TAB_TITLES = {
     player: "Odtwarzacz",
     music: "Muzyka & Przeglądarka",
-    headphones: "Słuchawki & Head Tracking",
+    addon_autoeq: "Profile słuchawek (AutoEQ)",
+    addon_headtracking: "Head Tracking 3D",
     convert: "Konwertowanie 5.1.2",
     monitor: "Podgląd dźwięku 3D",
     mixer: "Mikser 3D",
@@ -82,7 +84,7 @@
       }
     } else if (tabName === "music") {
       if (typeof window.initMusicTab === "function") window.initMusicTab();
-    } else if (tabName === "headphones") {
+    } else if (tabName === "addon_autoeq" || tabName === "addon_headtracking") {
       if (typeof window.initHeadphonesTab === "function") window.initHeadphonesTab();
     } else if (tabName === "convert") {
       if (typeof window.initConverterTab === "function") window.initConverterTab();
@@ -123,11 +125,11 @@
 
   const topbarHeadphonesQuickBtn = document.getElementById("topbarHeadphonesQuickBtn");
   if (topbarHeadphonesQuickBtn) {
-    topbarHeadphonesQuickBtn.addEventListener("click", () => activateV2Tab("headphones"));
+    topbarHeadphonesQuickBtn.addEventListener("click", () => activateV2Tab("addon_autoeq"));
   }
   const playerGoHeadphonesBtn = document.getElementById("playerGoHeadphonesBtn");
   if (playerGoHeadphonesBtn) {
-    playerGoHeadphonesBtn.addEventListener("click", () => activateV2Tab("headphones"));
+    playerGoHeadphonesBtn.addEventListener("click", () => activateV2Tab("addon_autoeq"));
   }
 
   // Settings 4 clean sub-tabs

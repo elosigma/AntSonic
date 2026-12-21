@@ -15,37 +15,39 @@
     const map = {};
     (addons || []).forEach((a) => { map[a.id] = a; });
 
-    // Toggle sidebar tabs for optional AI suites (Dubbing PL, Lektor AI)
-    const dubBtn = document.querySelector('.v2-nav-btn[data-v2-tab="dubbing"]');
-    if (dubBtn && map.dubbing) {
-      dubBtn.style.display = map.dubbing.enabled ? "" : "none";
-    }
-    const lekBtn = document.querySelector('.v2-nav-btn[data-v2-tab="lektor"]');
-    if (lekBtn && map.lektor) {
-      lekBtn.style.display = map.lektor.enabled ? "" : "none";
-    }
+    const isActive = (meta) => !!(meta && meta.enabled && (meta.kind === "builtin" || meta.installed));
 
-    // Dynamically show/hide sidebar tabs for every downloadable Add-on!
+    // Dynamically show/hide sidebar tabs ONLY when the add-on is downloaded & enabled!
+    let anyAddonTabVisible = false;
     document.querySelectorAll(".v2-nav-btn[data-addon-tab]").forEach((btn) => {
       const aid = btn.dataset.addonTab;
-      const meta = map[aid];
-      if (meta) {
-        btn.style.display = meta.enabled ? "" : "none";
-      }
+      const show = isActive(map[aid]);
+      btn.style.display = show ? "" : "none";
+      if (show) anyAddonTabVisible = true;
+    });
+    const addonsSecLabel = $("navAddonsSectionLabel");
+    if (addonsSecLabel) {
+      addonsSecLabel.style.display = anyAddonTabVisible ? "" : "none";
+    }
+
+    // Dynamically show/hide contextual buttons (Shazam, AutoEQ quick button, Dubbing shortcut)
+    document.querySelectorAll("[data-addon-elem]").forEach((el) => {
+      const aid = el.dataset.addonElem;
+      el.style.display = isActive(map[aid]) ? "" : "none";
     });
 
     // Toggle optional controls in Music & Player
     const karBtn = $("musicKaraokeBtn");
     if (karBtn && map.karaoke) {
-      karBtn.style.display = map.karaoke.enabled ? "" : "none";
+      karBtn.style.display = isActive(map.karaoke) ? "" : "none";
     }
     const vizBtn = $("musicVizToggleBtn");
     if (vizBtn && map.visualizer) {
-      vizBtn.style.display = map.visualizer.enabled ? "" : "none";
+      vizBtn.style.display = isActive(map.visualizer) ? "" : "none";
     }
     const eqSel = $("musicAutoEqSelect");
     if (eqSel && map.autoeq) {
-      eqSel.style.display = map.autoeq.enabled ? "" : "none";
+      eqSel.style.display = isActive(map.autoeq) ? "" : "none";
     }
   }
 

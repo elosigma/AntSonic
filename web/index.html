@@ -5,112 +5,109 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>AntSonic 3D</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/style.css?v=3.0" />
+  <link rel="stylesheet" href="/style.css?v=3.1" />
 </head>
 <body>
   <div class="workbench">
-    <!-- Left Sidebar (Clean Spatial Studio Navigation) -->
+    <!-- Left Sidebar (Windows 11 Fluent 2 NavigationView) -->
     <aside class="sidebar">
       <div class="sidebar-brand">
-        <div class="brand-logo-wrap">
-          <span class="brand-dot"></span>
-          <span class="brand-name">AntSonic</span>
-        </div>
-        <span class="brand-tag">3D 5.1.2</span>
+        <span>AntSonic</span>
+        <span class="brand-tag">5.1.2</span>
       </div>
 
+      <div class="nav-section-label">Aplikacja</div>
       <nav class="sidebar-nav" aria-label="Główna nawigacja">
-        <div class="nav-section-label">Odtwarzanie</div>
         <button class="v2-nav-btn active" data-v2-tab="player">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6 4 20 12 6 20 6 4"/></svg>
           <span>Odtwarzacz</span>
         </button>
         <button class="v2-nav-btn" data-v2-tab="music">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
           <span>Muzyka &amp; Przeglądarka</span>
         </button>
-
-        <div class="nav-section-label">Dźwięk 3D &amp; Słuchawki</div>
-        <button class="v2-nav-btn" data-v2-tab="headphones">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-          <span>Słuchawki &amp; Head Tracking</span>
-        </button>
-        <button class="v2-nav-btn" data-v2-tab="calibration">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9l9-6 9 6v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="2.5"/></svg>
-          <span>Pokój 3D &amp; Kalibracja</span>
-        </button>
-        <button class="v2-nav-btn" data-v2-tab="mixer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-          <span>Mikser 3D</span>
-        </button>
-        <button class="v2-nav-btn" data-v2-tab="monitor">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Podgląd 3D</span>
-        </button>
-
-        <div class="nav-section-label">Konwersja &amp; AI</div>
         <button class="v2-nav-btn" data-v2-tab="convert">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           <span>Konwertowanie</span>
         </button>
-        <button class="v2-nav-btn" data-v2-tab="dubbing">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+        <button class="v2-nav-btn" data-v2-tab="monitor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Podgląd dźwięku</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="mixer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span>Mikser 3D</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="calibration">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
+          <span>Kalibracja</span>
+        </button>
+
+        <!-- Dynamic Add-on Tabs: shown ONLY when downloaded & enabled in Ustawienia -> Dodatki -->
+        <div class="nav-section-label" id="navAddonsSectionLabel" style="display:none;">Dodatki</div>
+        <button class="v2-nav-btn" data-v2-tab="addon_autoeq" data-addon-tab="autoeq" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+          <span>Profile słuchawek</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="addon_headtracking" data-addon-tab="headtracking" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polygon points="12 7 15 14 12 12.5 9 14 12 7"/></svg>
+          <span>Head Tracking 3D</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="dubbing" data-addon-tab="dubbing" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
           <span>Dubbing PL</span>
         </button>
-        <button class="v2-nav-btn" data-v2-tab="lektor">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+        <button class="v2-nav-btn" data-v2-tab="lektor" data-addon-tab="lektor" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
           <span>Lektor AI</span>
         </button>
         <button class="v2-nav-btn" data-v2-tab="addon_ebu_adm" data-addon-tab="ebu_adm" style="display:none;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 0 0 18"/><path d="M12 3a14 14 0 0 1 0 18"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 0 0 18"/><path d="M12 3a14 14 0 0 1 0 18"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
           <span>EBU ADM 3D</span>
         </button>
         <button class="v2-nav-btn" data-v2-tab="addon_subtitles" data-addon-tab="subtitles_ai" style="display:none;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="14" x2="14" y2="14"/><line x1="6" y1="10" x2="18" y2="10"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="14" x2="14" y2="14"/><line x1="6" y1="10" x2="18" y2="10"/></svg>
           <span>Napisy AI</span>
         </button>
         <button class="v2-nav-btn" data-v2-tab="addon_spotdl" data-addon-tab="spotdl" style="display:none;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Spotify Offline</span>
         </button>
         <button class="v2-nav-btn" data-v2-tab="addon_upscaler" data-addon-tab="upscaler_4k" style="display:none;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           <span>Upscaling 4K</span>
         </button>
 
         <div class="nav-section-label">System</div>
         <button class="v2-nav-btn" data-v2-tab="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>Ustawienia &amp; Dodatki</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Ustawienia</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <div class="sidebar-quick-status">
-          <span class="status-dot"></span>
-          <span id="sidebarEngineLabel">oadec 5.1.2 • HRTF / AC-3</span>
-        </div>
-        <div style="font-family:var(--font-mono); opacity:0.7;">localhost:8800</div>
+        <div>Silnik audio: oadec / AC-3</div>
+        <div style="font-family:var(--font-mono);">localhost:8800</div>
       </div>
     </aside>
 
-    <!-- Top Command Bar -->
+    <!-- Top File Explorer Breadcrumb & Command Bar -->
     <header class="topbar">
       <div class="breadcrumb">
-        <span class="crumb-root">AntSonic 3D</span>
-        <span class="crumb-sep">/</span>
+        <span class="crumb-root">AntSonic</span>
+        <span class="crumb-sep">›</span>
         <span class="crumb-current" id="v2Breadcrumb">Odtwarzacz</span>
       </div>
-      <div class="row" style="gap:10px;">
-        <button id="topbarHeadphonesQuickBtn" class="quick-chip" title="Zmień profil słuchawek AutoEQ lub Head Tracking">
-          🎧 <span id="topbarAutoEqLabel">Słuchawki: Domyślny</span>
+      <div class="row" style="gap:6px;">
+        <button id="topbarHeadphonesQuickBtn" data-addon-elem="autoeq" style="display:none; padding:3px 9px; font-size:11.5px;">
+          <span id="topbarAutoEqLabel">Słuchawki: Domyślny</span>
         </button>
-        <span class="pill" id="decoderBadge">5.1.2 HRTF</span>
-        <div class="lang-switch" aria-label="Language selector">
-          <button class="primary" data-lang-pick="pl">PL</button>
-          <button data-lang-pick="en">EN</button>
-          <button data-lang-pick="de">DE</button>
+        <div class="row" style="gap:3px;" aria-label="Language selector">
+          <button class="primary" data-lang-pick="pl" style="padding:3px 7px; font-size:11px;">PL</button>
+          <button data-lang-pick="en" style="padding:3px 7px; font-size:11px;">EN</button>
+          <button data-lang-pick="de" style="padding:3px 7px; font-size:11px;">DE</button>
         </div>
+        <span class="pill" id="decoderBadge">5.1.2 HRTF</span>
       </div>
     </header>
 
@@ -126,7 +123,7 @@
             <p class="page-subtitle">Oglądaj filmy 5.1.2 (.myatmos) oraz zwykłe MP4/MKV na słuchawkach 3D lub kinie domowym</p>
           </div>
           <div class="row" style="gap:8px;">
-            <button id="openLiveMp4Btn" class="primary">▶ Otwórz MP4 / MKV (na żywo)</button>
+            <button id="openLiveMp4Btn" class="primary">Otwórz MP4 / MKV (na żywo)</button>
             <label class="file-btn">
               Otwórz .myatmos...
               <input type="file" id="localFileInput" accept=".myatmos,.zip" />
@@ -140,9 +137,9 @@
               <span class="np-badge">TERAZ GRA</span>
               <strong id="playerNowPlayingTitle" class="np-title">Nie wybrano jeszcze filmu</strong>
             </div>
-            <div class="row" style="gap:8px;">
+            <div class="row" style="gap:6px;">
               <span class="pill" id="playerHeadTrackPill" style="display:none;">Head Tracking: WŁ</span>
-              <button id="playerGoHeadphonesBtn" style="font-size:12px; padding:5px 10px;">🎧 Profil słuchawek</button>
+              <button id="playerGoHeadphonesBtn" data-addon-elem="autoeq" style="display:none; font-size:11.5px; padding:4px 9px;">Profil słuchawek</button>
             </div>
           </div>
 
@@ -192,10 +189,10 @@
         <section class="card">
           <div class="panel-header">
             <div class="panel-title">Twoja Biblioteka Filmów (.myatmos)</div>
-            <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <button id="playerGdriveBtn">☁ Dysk Google</button>
-              <button id="goToConvertBtn">⚙ Konwertuj film</button>
-              <button id="goToDubbingBtn">🎙 Polski Dubbing</button>
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
+              <button id="playerGdriveBtn">Dysk Google</button>
+              <button id="goToConvertBtn">Konwertuj film</button>
+              <button id="goToDubbingBtn" data-addon-elem="dubbing" style="display:none;">Polski Dubbing</button>
             </div>
           </div>
           <div id="libraryList" class="library-list">
@@ -210,14 +207,14 @@
       <div id="v2PageMusic" class="v2-tab-page">
         <div class="music-topbar">
           <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
-            <h1 class="page-title" style="margin:0; font-size:20px;">Muzyka &amp; Przeglądarka</h1>
+            <h1 class="page-title" style="margin:0; font-size:18px;">Muzyka &amp; Przeglądarka</h1>
             <div class="seg-tabs">
-              <button id="musicSubTabBrowserBtn" class="primary">🌐 Spotify / YouTube</button>
-              <button id="musicSubTabLocalBtn">🎵 MP3 / Karaoke / Wizualizacja</button>
+              <button id="musicSubTabBrowserBtn" class="primary">Spotify / YouTube</button>
+              <button id="musicSubTabLocalBtn">MP3 / Karaoke / Wizualizacja</button>
             </div>
           </div>
-          <div class="row" style="gap:8px; flex-wrap:wrap;">
-            <button id="playerShazamBtn" title="Rozpoznaj piosenkę lecącą teraz (ShazamIO)">🎵 Jaka to piosenka?</button>
+          <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <button id="playerShazamBtn" data-addon-elem="shazam" style="display:none;" title="Rozpoznaj piosenkę lecącą teraz (ShazamIO)">Jaka to piosenka?</button>
             <span class="pill" id="musicLive512Badge">Kino 5.1.2: Gotowe</span>
           </div>
         </div>
@@ -231,12 +228,12 @@
               <button id="musicSvcYtMusicBtn" data-music-svc="ytmusic">YouTube Music</button>
               <button id="musicSvcYtBtn" data-music-svc="youtube">YouTube</button>
               <span class="toolbar-sep"></span>
-              <button id="musicNavBackBtn" title="Wstecz" style="padding:6px 11px;">←</button>
-              <button id="musicNavFwdBtn" title="Dalej" style="padding:6px 11px;">→</button>
-              <button id="musicNavReloadBtn" title="Odśwież" style="padding:6px 11px;">↻</button>
+              <button id="musicNavBackBtn" title="Wstecz" style="padding:5px 10px;">←</button>
+              <button id="musicNavFwdBtn" title="Dalej" style="padding:5px 10px;">→</button>
+              <button id="musicNavReloadBtn" title="Odśwież" style="padding:5px 10px;">↻</button>
             </div>
-            <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <button id="musicFloatWinBtn" title="Otwórz Spotify / YouTube jako osobne pływające okno">⧉ Pływające okno</button>
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
+              <button id="musicFloatWinBtn" title="Otwórz Spotify / YouTube jako osobne pływające okno">Pływające okno</button>
               <button id="musicLive512Btn" data-running="0">Kino 5.1.2: Włącz (Wszystkie kanały)</button>
             </div>
           </div>
@@ -270,8 +267,8 @@
                 <option value="jbl">AutoEQ: JBL Tune / Live</option>
                 <option value="cinema_vox">AutoEQ: Kino (Głośniejsze dialogi)</option>
               </select>
-              <button id="musicKaraokeBtn" title="Wycisza wokal w locie (działa też w Wizualizacji 3D)">🎤 Tryb Karaoke</button>
-              <button id="musicVizToggleBtn">✨ Wizualizacja 3D</button>
+              <button id="musicKaraokeBtn" title="Wycisza wokal w locie (działa też w Wizualizacji 3D)">Tryb Karaoke</button>
+              <button id="musicVizToggleBtn">Wizualizacja 3D</button>
               <button id="musicAddFilesBtn" class="primary">+ Dodaj MP3 / MP4</button>
             </div>
           </div>
@@ -312,49 +309,54 @@
       </div>
 
       <!-- ============================================================ -->
-      <!-- TAB 3 (NEW): SŁUCHAWKI (AutoEQ) & HEAD TRACKING 3D           -->
+      <!-- ADD-ON TAB: PROFILE SŁUCHAWEK (AutoEQ) — only when enabled   -->
       <!-- ============================================================ -->
-      <div id="v2PageHeadphones" class="v2-tab-page">
+      <div id="v2PageAddonAutoEq" class="v2-tab-page">
         <div class="page-header">
           <div>
-            <h1 class="page-title">Słuchawki 3D, AutoEQ &amp; Head Tracking</h1>
-            <p class="page-subtitle">Wybierz swój model słuchawek (AutoEQ działa na filmach i muzyce) oraz ustaw śledzenie ruchów głowy 3D</p>
+            <h1 class="page-title">Profile Słuchawek (AutoEQ)</h1>
+            <p class="page-subtitle">Wybierz model swoich słuchawek — korektor działa zarówno w Odtwarzaczu filmów, jak i w Muzyce</p>
+          </div>
+          <span class="pill" id="autoEqActiveBadge">Aktywny: Domyślny (Flat)</span>
+        </div>
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Wybierz profil słuchawek</div>
+          </div>
+          <div id="autoEqProfileGrid" class="profile-grid"></div>
+        </section>
+      </div>
+
+      <!-- ============================================================ -->
+      <!-- ADD-ON TAB: HEAD TRACKING 3D — only when downloaded/enabled  -->
+      <!-- ============================================================ -->
+      <div id="v2PageAddonHeadTracking" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Head Tracking 3D</h1>
+            <p class="page-subtitle">Śledzenie ruchów głowy — scena dźwiękowa 5.1.2 zostaje nieruchomo względem ekranu</p>
           </div>
           <span class="pill" id="htGlobalBadge">Head Tracking: WYŁ</span>
         </div>
-
-        <!-- 1. AutoEQ Headphone Profiles -->
         <section class="card">
           <div class="panel-header">
-            <div class="panel-title">1. Profile Słuchawek (AutoEQ)</div>
-            <span class="pill" id="autoEqActiveBadge">Aktywny: Domyślny (Flat)</span>
-          </div>
-          <p class="hint" style="margin-top:0;">Kliknij swój model słuchawek — korektor automatycznie wyrówna pasmo zarówno w <strong>Odtwarzaczu filmów</strong>, jak i w <strong>Muzyce</strong>.</p>
-          <div id="autoEqProfileGrid" class="profile-grid"></div>
-        </section>
-
-        <!-- 2. Head Tracking 3D -->
-        <section class="card">
-          <div class="panel-header">
-            <div class="panel-title">2. Head Tracking 3D (Śledzenie ruchów głowy)</div>
-            <div class="row" style="gap:8px; flex-wrap:wrap;">
+            <div class="panel-title">Sterowanie śledzeniem głowy</div>
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
               <button id="htToggleBtn" class="primary">Head Tracking: WYŁ</button>
-              <button id="htCenterBtn">🎯 Wycentruj głowę</button>
+              <button id="htCenterBtn">Wycentruj głowę</button>
             </div>
           </div>
-          <p class="hint" style="margin-top:0;">Gdy obracasz głowę, dźwięk 5.1.2 zostaje „przyklejony” do ekranu jak w prawdziwym kinie. Możesz przetestować efekt od razu suwakami poniżej albo podpiąć kamerkę przez dodatek <strong>opentrack</strong>.</p>
-
           <div class="ht-grid">
             <div class="ht-compass-box">
               <canvas id="htCompassCanvas" width="240" height="240"></canvas>
-              <div class="hint" style="text-align:center; margin-top:6px;">Przeciągnij myszką po kompasie, aby obrócić głowę na żywo</div>
+              <div class="hint" style="text-align:center; margin-top:6px;">Przeciągnij po kompasie, aby przetestować obrót</div>
             </div>
             <div class="ht-controls">
               <label class="ht-field">
                 <span>Źródło śledzenia głowy</span>
                 <select id="htSourceSelect">
                   <option value="manual">Symulacja na żywo (suwaki / kompas)</option>
-                  <option value="opentrack">Kamerka PC (opentrack UDP — z Dodatków)</option>
+                  <option value="opentrack">Kamerka PC (opentrack UDP)</option>
                   <option value="gyro">Czujnik telefonu / słuchawek (DeviceOrientation)</option>
                 </select>
               </label>
@@ -380,31 +382,11 @@
                 <input id="htSensSlider" type="range" min="50" max="200" step="5" value="100" />
               </label>
               <div class="row" style="gap:8px; margin-top:4px; flex-wrap:wrap;">
-                <button id="htInstallOpentrackBtn">⬇ Pobierz opentrack (kamerka)</button>
+                <button id="htInstallOpentrackBtn">Pobierz opentrack (GitHub)</button>
                 <span class="hint" id="htStatusText" style="margin:0;">Gotowy. Włącz Head Tracking, aby obracać scenę 3D.</span>
               </div>
             </div>
           </div>
-        </section>
-
-        <!-- 3. Desktop Speakers XTC -->
-        <section class="card">
-          <div class="panel-header">
-            <div class="panel-title">3. Głośniki biurkowe 2.0 (Crosstalk Cancellation — XTC)</div>
-            <button id="deskXtcBtn">Głośniki biurkowe (XTC): WYŁ</button>
-          </div>
-          <div id="deskXtcPanel" style="display:none; margin-top:8px; padding:14px; border-radius:10px; background:var(--bg-input); border:1px solid var(--border);">
-            <div class="row" style="justify-content: space-between; margin-bottom:10px;">
-              <strong>Parametry biurka (RACE XTC)</strong>
-              <span class="pill" id="xtcMathBadge">Δt: 0.32 ms • Kąt: 73°</span>
-            </div>
-            <div class="mixer-room-dims" style="border:none; padding:0;">
-              <label><span>Odległość: <strong id="xtcDistVal">65 cm</strong></span><input type="range" id="xtcDist" min="35" max="160" step="1" value="65" /></label>
-              <label><span>Rozstaw L–P: <strong id="xtcSpanVal">96 cm</strong></span><input type="range" id="xtcSpan" min="30" max="180" step="1" value="96" /></label>
-              <label><span>Siła XTC: <strong id="xtcStrengthVal">55%</strong></span><input type="range" id="xtcStrength" min="0" max="65" step="1" value="55" /></label>
-            </div>
-          </div>
-          <p class="hint" style="margin:8px 0 0;">Włącz tylko jeśli słuchasz na dwóch głośnikach stojących na biurku przed monitorem (bez słuchawek).</p>
         </section>
       </div>
 
@@ -640,7 +622,7 @@
           <div class="panel-header">
             <div class="panel-title">Krok 1 • Auto-Kalibracja mikrofonem (Opóźnienie, Góra, LFE)</div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <button id="calPcMicBtn" class="primary">🎙 Kalibruj mikrofonem PC</button>
+              <button id="calPcMicBtn" class="primary">Kalibruj mikrofonem PC</button>
               <button id="calPlayBtn">Puść sygnał (dyktafon)</button>
               <label class="file-btn">
                 Wczytaj nagranie...
@@ -706,7 +688,7 @@
             <div class="panel-title">Test kanałów 5.1.2 &amp; Kalibracja uszu (HRTF)</div>
             <div class="row" style="gap:8px;">
               <button id="toggleHeadCalBtn">Kalibracja uszu (HRTF)</button>
-              <button id="flyoverBtn" class="primary">✈ Test przelotu 3D</button>
+              <button id="flyoverBtn" class="primary">Test przelotu 3D</button>
             </div>
           </div>
           <div class="speaker-grid">
@@ -1135,10 +1117,10 @@
         </div>
 
         <div class="settings-subtabs" role="tablist" aria-label="Kategorie ustawień">
-          <button class="settings-subtab active" data-set-pane="audio">🔊 Wyjście Audio &amp; Kino 5.1.2</button>
-          <button class="settings-subtab" data-set-pane="addons">🧩 Dodatki &amp; Moduły (★ Polecane)</button>
-          <button class="settings-subtab" data-set-pane="screens">📺 Drugi Ekran &amp; Pilot QR</button>
-          <button class="settings-subtab" data-set-pane="cloud">☁ Chmura &amp; Telefon</button>
+          <button class="settings-subtab active" data-set-pane="audio">Wyjście Audio &amp; Kino 5.1.2</button>
+          <button class="settings-subtab" data-set-pane="addons">Dodatki &amp; Moduły</button>
+          <button class="settings-subtab" data-set-pane="screens">Drugi Ekran &amp; Pilot QR</button>
+          <button class="settings-subtab" data-set-pane="cloud">Chmura &amp; Telefon</button>
         </div>
 
         <!-- Settings Pane 1: Audio Output & Cinema 5.1.2 -->
@@ -1146,12 +1128,24 @@
           <section class="card">
             <div class="panel-header">
               <div class="panel-title">Tryb wyjścia dźwięku</div>
-              <div class="row" style="gap:8px; flex-wrap:wrap;">
-                <button id="tabHeadphonesBtn" class="active">🎧 Słuchawki 3D (HRTF)</button>
-                <button id="tabCinemaBtn">🎬 Kino 5.1.2 (Optical + Góra)</button>
+              <div class="row" style="gap:6px; flex-wrap:wrap;">
+                <button id="tabHeadphonesBtn" class="active">Słuchawki 3D</button>
+                <button id="deskXtcBtn">Głośniki biurkowe (XTC): WYŁ</button>
+                <button id="tabCinemaBtn">Kino 5.1.2 (Optical + Góra)</button>
               </div>
             </div>
-            <p class="hint" style="margin-top:0;">Profile słuchawek (AutoEQ), Head Tracking oraz tryb głośników biurkowych (XTC) znajdziesz w zakładce <strong>Słuchawki &amp; Head Tracking</strong> po lewej.</p>
+
+            <div id="deskXtcPanel" style="display:none; margin-bottom:12px; padding:12px; border-radius:5px; background:var(--bg-input); border:1px solid var(--border);">
+              <div class="row" style="justify-content: space-between;">
+                <strong>Crosstalk Cancellation (XTC / RACE)</strong>
+                <span class="pill" id="xtcMathBadge">Δt: 0.32 ms • Kąt: 73°</span>
+              </div>
+              <div class="mixer-room-dims" style="border:none; padding:8px 0 0;">
+                <label><span>Odległość: <strong id="xtcDistVal">65 cm</strong></span><input type="range" id="xtcDist" min="35" max="160" step="1" value="65" /></label>
+                <label><span>Rozstaw L–P: <strong id="xtcSpanVal">96 cm</strong></span><input type="range" id="xtcSpan" min="30" max="180" step="1" value="96" /></label>
+                <label><span>Siła XTC: <strong id="xtcStrengthVal">55%</strong></span><input type="range" id="xtcStrength" min="0" max="65" step="1" value="55" /></label>
+              </div>
+            </div>
 
             <div id="cinemaPanel" style="display:none; padding-top:14px; margin-top:12px; border-top:1px solid var(--border);">
               <div class="row" style="justify-content: space-between; margin-bottom:10px;">
@@ -1351,16 +1345,16 @@
     </footer>
   </div>
 
-  <script src="/app.js?v=3.0"></script>
-  <script src="/converter.js?v=3.0"></script>
-  <script src="/mixer.js?v=3.0"></script>
-  <script src="/music.js?v=3.0"></script>
-  <script src="/headphones_ht.js?v=3.0"></script>
-  <script src="/autodub.js?v=3.0"></script>
-  <script src="/lektor.js?v=3.0"></script>
-  <script src="/i18n.js?v=3.0"></script>
-  <script src="/addons.js?v=3.0"></script>
-  <script src="/virtual_room.js?v=3.0"></script>
-  <script src="/v2_ui.js?v=3.0"></script>
+  <script src="/app.js?v=3.1"></script>
+  <script src="/converter.js?v=3.1"></script>
+  <script src="/mixer.js?v=3.1"></script>
+  <script src="/music.js?v=3.1"></script>
+  <script src="/headphones_ht.js?v=3.1"></script>
+  <script src="/autodub.js?v=3.1"></script>
+  <script src="/lektor.js?v=3.1"></script>
+  <script src="/i18n.js?v=3.1"></script>
+  <script src="/addons.js?v=3.1"></script>
+  <script src="/virtual_room.js?v=3.1"></script>
+  <script src="/v2_ui.js?v=3.1"></script>
 </body>
 </html>
