@@ -405,9 +405,21 @@
         <section class="card">
           <div class="panel-header">
             <div class="panel-title">Wirtualny Pokój 3D — Przeciągnij rogi ścian (metry) i głośniki (góra + wysokość z boku)</div>
-            <div class="row">
-              <button id="vrApplyBtn" class="primary">Zastosuj pokój (3D + Kino 5.1.2)</button>
-              <button id="vrResetBtn">Resetuj pokój</button>
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <label class="row" style="font-size:12px; gap:5px; cursor:pointer;">
+                <input id="vrEnableCb" type="checkbox" />
+                <span>Włącz wirtualizację pokoju</span>
+              </label>
+              <label class="row" style="font-size:12px; gap:5px; cursor:pointer;" title="Wymusza 0.0 ms — bez dodatkowych opóźnień z programu">
+                <input id="vrZeroDelayCb" type="checkbox" checked />
+                <span>Bez opóźnień (0.0 ms)</span>
+              </label>
+              <select id="vrTargetModeSelect" aria-label="Tryb wirtualizacji pokoju">
+                <option value="amp_only" selected>Tylko wzmacniacz / Kino 5.1.2</option>
+                <option value="all">Wzmacniacz + Słuchawki 3D</option>
+              </select>
+              <button id="vrApplyBtn" class="primary">Zastosuj</button>
+              <button id="vrResetBtn">Reset</button>
             </div>
           </div>
           <div class="hint" id="vrStatusText" style="margin:0 0 10px;">

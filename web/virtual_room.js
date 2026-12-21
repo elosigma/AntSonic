@@ -19,6 +19,9 @@
 
   function defaultState() {
     return {
+      enabled: false,          // Domyślnie WYŁĄCZONE (0.0 ms, bez ingerencji w dźwięk)
+      targetMode: "amp_only",  // "amp_only" | "all"
+      zeroDelay: true,         // true = zawsze 0.0 ms (opóźnienia robi tylko wzmacniacz!)
       // 4 draggable room corners in meters (Top View: x in [-4..4], z in [-4..4], z<0 is Front/TV)
       corners: [
         { x: -2.2, z: -2.0 }, // Front-Left
@@ -123,21 +126,34 @@
     const maxDist = Math.max(...rows.map((r) => r.dist));
     const frontRef = (rows[0].dist + rows[1].dist) / 2;
     rows.forEach((r) => {
-      r.delayMs = ((maxDist - r.dist) / SPEED_OF_SOUND) * 1000.0;
-      r.gainDb = clamp(20 * Math.log10(r.dist / Math.max(0.3, frontRef)), -6.0, 6.0);
+      r.delayMs = room.zeroDelay ? 0.0 : ((maxDist - r.dist) / SPEED_OF_SOUND) * 1000.0;
+      r.gainDb = room.zeroDelay ? 0.0 : clamp(20 * Math.log10(r.dist / Math.max(0.3, frontRef)), -6.0, 6.0);
     });
     return rows;
   }
 
   function applyToAudioEngine(pushCinema = false) {
-    if (typeof window.applyVirtualRoomPositions === "function") {
+    const st = $("vrStatusText");
+    if (!room.enabled) {
+      if (pushCinema) {
+        fetch("/api/cinema/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ heightDelayMs: 0.0, heightGainDb: 0.0 }),
+        }).catch(() => {});
+        if (st) st.textContent = "Wirtualizacja pokoju 3D jest WYŁĄCZONA (opóźnienie: 0.0 ms — steruje wyłącznie wzmacniacz).";
+      }
+      return;
+    }
+
+    if (room.targetMode !== "amp_only" && typeof window.applyVirtualRoomPositions === "function") {
       window.applyVirtualRoomPositions(room.speakers, room.listener);
     }
     const rows = computeAcoustics();
     const topL = rows.find((r) => r.key === "TopL");
     const topR = rows.find((r) => r.key === "TopR");
-    const avgTopDelay = topL && topR ? Math.round(((topL.delayMs + topR.delayMs) / 2) * 10) / 10 : 0;
-    const avgTopGain = topL && topR ? Math.round(((topL.gainDb + topR.gainDb) / 2) * 10) / 10 : 0;
+    const avgTopDelay = room.zeroDelay ? 0.0 : (topL && topR ? Math.round(((topL.delayMs + topR.delayMs) / 2) * 10) / 10 : 0.0);
+    const avgTopGain = room.zeroDelay ? 0.0 : (topL && topR ? Math.round(((topL.gainDb + topR.gainDb) / 2) * 10) / 10 : 0.0);
 
     if (pushCinema) {
       fetch("/api/cinema/config", {
@@ -148,9 +164,9 @@
           heightGainDb: avgTopGain,
         }),
       }).catch(() => {});
-      const st = $("vrStatusText");
       if (st) {
-        st.textContent = `Zastosowano geometrię pokoju! Wyliczone opóźnienie góry: ${avgTopDelay.toFixed(1)} ms, korekta: ${avgTopGain >= 0 ? "+" : ""}${avgTopGain.toFixed(1)} dB.`;
+        const modeTxt = room.targetMode === "amp_only" ? "Tylko wzmacniacz 5.1.2" : "Wzmacniacz + Słuchawki 3D";
+        st.textContent = `Wirtualizacja WŁ (${modeTxt}) • Opóźnienie góry: ${avgTopDelay.toFixed(1)} ms • Korekta: ${avgTopGain >= 0 ? "+" : ""}${avgTopGain.toFixed(1)} dB.`;
       }
     }
   }
@@ -488,22 +504,52 @@
     cv.addEventListener("pointercancel", endDrag);
   }
 
+  function syncControlsUi() {
+    const enCb = $("vrEnableCb");
+    const zeroCb = $("vrZeroDelayCb");
+    const modeSel = $("vrTargetModeSelect");
+    if (enCb) enCb.checked = !!room.enabled;
+    if (zeroCb) zeroCb.checked = !!room.zeroDelay;
+    if (modeSel) modeSel.value = room.targetMode || "amp_only";
+  }
+
   function initVirtualRoom() {
     if (!bound) {
       bound = true;
       bindCanvas($("vrTopCanvas"), "top");
       bindCanvas($("vrSideCanvas"), "side");
+      $("vrEnableCb")?.addEventListener("change", (e) => {
+        room.enabled = !!e.target.checked;
+        saveRoom();
+        applyToAudioEngine(true);
+        redrawAll();
+      });
+      $("vrZeroDelayCb")?.addEventListener("change", (e) => {
+        room.zeroDelay = !!e.target.checked;
+        saveRoom();
+        applyToAudioEngine(true);
+        redrawAll();
+      });
+      $("vrTargetModeSelect")?.addEventListener("change", (e) => {
+        room.targetMode = e.target.value || "amp_only";
+        saveRoom();
+        applyToAudioEngine(true);
+      });
       $("vrApplyBtn")?.addEventListener("click", () => {
+        room.enabled = true;
+        syncControlsUi();
         saveRoom();
         applyToAudioEngine(true);
       });
       $("vrResetBtn")?.addEventListener("click", () => {
         room = defaultState();
+        syncControlsUi();
         saveRoom();
         applyToAudioEngine(true);
         redrawAll();
       });
     }
+    syncControlsUi();
     redrawAll();
     applyToAudioEngine(false);
   }
