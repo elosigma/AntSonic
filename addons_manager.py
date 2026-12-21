@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import urllib.parse
+import webbrowser
 from pathlib import Path
 
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
@@ -41,6 +42,20 @@ def get_thumbs_dir() -> Path:
 
 def get_addons_config_path() -> Path:
     return get_user_data_dir() / "addons.json"
+
+
+def get_addons_py_dir() -> Path:
+    """User-writable site-packages folder for downloaded pip add-ons (works even when app is in Program Files)."""
+    d = get_user_data_dir() / "addons_py"
+    d.mkdir(parents=True, exist_ok=True)
+    d_str = str(d)
+    if d_str not in sys.path:
+        sys.path.insert(0, d_str)
+    return d
+
+
+# Ensure downloaded add-ons are importable immediately on startup
+get_addons_py_dir()
 
 
 # ---- 1. Smart Movie Title Cleaner (Netflix-style cards) ----
@@ -287,6 +302,8 @@ def _save_addons_state(state: dict) -> None:
 def _is_pkg_installed(module_name: str) -> bool:
     if not module_name:
         return False
+    get_addons_py_dir()
+    importlib.invalidate_caches()
     return importlib.util.find_spec(module_name) is not None
 
 
@@ -322,6 +339,7 @@ def list_addons() -> list[dict]:
             "installed": installed,
             "enabled": enabled,
             "busy": bool(st.get("busy", False)),
+            "progress": int(st.get("progress", 100 if installed else 0)),
             "statusText": str(st.get("status", "")),
             "error": str(st.get("error", "")),
         })
@@ -351,43 +369,123 @@ def start_install_addon(addon_id: str) -> dict:
     if meta["kind"] == "github":
         state = _load_addons_state()
         cur = state.get(addon_id) or {}
+        cur["installed"] = True
         cur["enabled"] = True
         state[addon_id] = cur
         _save_addons_state(state)
+        try:
+            webbrowser.open(meta["repoUrl"])
+        except Exception:
+            pass
+        with _INSTALL_LOCK:
+            _INSTALL_STATUS[addon_id] = {
+                "busy": False,
+                "progress": 100,
+                "status": "Otwarto stronę pobierania w przeglądarce i włączono zakładkę!",
+                "error": "",
+            }
         return {
             "ok": True,
             "id": addon_id,
             "openUrl": meta["repoUrl"],
-            "message": f"Otwórz oficjalne wydanie GitHub dla {meta['name']}.",
+            "message": f"Otwarto oficjalne wydanie GitHub dla {meta['name']}.",
         }
 
-    # pip install in background thread
+    # pip install in background thread with live progress parsing into user-writable addons_py
     with _INSTALL_LOCK:
         if _INSTALL_STATUS.get(addon_id, {}).get("busy"):
             return {"ok": False, "error": "Instalacja tego dodatku już trwa."}
-        _INSTALL_STATUS[addon_id] = {"busy": True, "status": f"Pobieranie {meta['name']}...", "error": ""}
+        _INSTALL_STATUS[addon_id] = {
+            "busy": True,
+            "progress": 8,
+            "status": f"Łączenie z PyPI ({meta['name']})...",
+            "error": "",
+        }
 
     def _worker():
         try:
             pkgs = meta.get("packages") or []
-            cmd = [sys.executable, "-m", "pip", "install", "--quiet", *pkgs]
-            res = subprocess.run(cmd, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
-            if res.returncode != 0:
-                err = (res.stderr or res.stdout or "Błąd pip install").strip()[-300:]
+            target_dir = get_addons_py_dir()
+            cmd = [
+                sys.executable, "-m", "pip", "install",
+                "--target", str(target_dir),
+                "--upgrade",
+                "--no-warn-script-location",
+                "--progress-bar", "off",
+                *pkgs,
+            ]
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                creationflags=CREATE_NO_WINDOW,
+            )
+            tail_lines: list[str] = []
+            prog = 10
+            assert proc.stdout is not None
+            for raw_line in proc.stdout:
+                line = raw_line.strip()
+                if not line:
+                    continue
+                tail_lines.append(line)
+                if len(tail_lines) > 25:
+                    tail_lines.pop(0)
+
+                low = line.lower()
+                status_msg = None
+                if low.startswith("collecting "):
+                    prog = min(55, max(prog + 5, 18))
+                    pkg_name = line.split(" ", 1)[1].split(" ")[0][:40]
+                    status_msg = f"Wyszukiwanie: {pkg_name}..."
+                elif low.startswith("downloading ") or low.startswith("using cached "):
+                    prog = min(74, max(prog + 6, 35))
+                    status_msg = "Pobieranie plików pakietu..."
+                elif "building wheel" in low or "preparing metadata" in low:
+                    prog = min(82, max(prog + 4, 65))
+                    status_msg = "Przygotowywanie pakietu..."
+                elif low.startswith("installing collected packages"):
+                    prog = 88
+                    status_msg = "Instalowanie pobranych pakietów..."
+                elif low.startswith("successfully installed"):
+                    prog = 98
+                    status_msg = "Finalizowanie..."
+
+                if status_msg:
+                    with _INSTALL_LOCK:
+                        _INSTALL_STATUS[addon_id] = {
+                            "busy": True,
+                            "progress": prog,
+                            "status": status_msg,
+                            "error": "",
+                        }
+
+            rc = proc.wait()
+            if rc != 0:
+                err = " | ".join(tail_lines[-3:])[-280:] or "Błąd pip install"
                 with _INSTALL_LOCK:
-                    _INSTALL_STATUS[addon_id] = {"busy": False, "status": "", "error": err}
+                    _INSTALL_STATUS[addon_id] = {"busy": False, "progress": 0, "status": "", "error": err}
                 return
+
+            importlib.invalidate_caches()
             state = _load_addons_state()
             state[addon_id] = {"installed": True, "enabled": True}
             _save_addons_state(state)
             with _INSTALL_LOCK:
-                _INSTALL_STATUS[addon_id] = {"busy": False, "status": "Zainstalowano pomyślnie!", "error": ""}
+                _INSTALL_STATUS[addon_id] = {
+                    "busy": False,
+                    "progress": 100,
+                    "status": "Zainstalowano i włączono!",
+                    "error": "",
+                }
         except Exception as e:
             with _INSTALL_LOCK:
-                _INSTALL_STATUS[addon_id] = {"busy": False, "status": "", "error": str(e)}
+                _INSTALL_STATUS[addon_id] = {"busy": False, "progress": 0, "status": "", "error": str(e)}
 
     threading.Thread(target=_worker, daemon=True).start()
-    return {"ok": True, "id": addon_id, "busy": True}
+    return {"ok": True, "id": addon_id, "busy": True, "progress": 8}
 
 
 # ---- 4. Shazam Song Recognition ("Jaka to piosenka?") ----
