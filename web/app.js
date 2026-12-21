@@ -2091,3 +2091,25 @@ updateDeskXtc();
 applyEarProfileToAudio();
 refreshLibrary();
 fetchServerInfo();
+
+
+// Hook for Interactive Virtual Room (virtual_room.js) to update real-time 3D HRTF panner coordinates
+window.applyVirtualRoomPositions = function (speakers, listener) {
+  if (!speakers || !listener || !state || !state.panners) return;
+  const ctx = state.ctx;
+  const now = ctx ? ctx.currentTime : 0;
+  Object.entries(speakers).forEach(([ch, pos]) => {
+    const panner = state.panners[ch];
+    if (!panner) return;
+    const rx = Number(pos.x || 0) - Number(listener.x || 0);
+    const ry = Number(pos.y || 1) - Number(listener.y || 1);
+    const rz = Number(pos.z || 0) - Number(listener.z || 0);
+    if (ctx && panner.positionX && panner.positionX.setTargetAtTime) {
+      panner.positionX.setTargetAtTime(rx, now, 0.03);
+      panner.positionY.setTargetAtTime(ry, now, 0.03);
+      panner.positionZ.setTargetAtTime(rz, now, 0.03);
+    } else if (typeof panner.setPosition === "function") {
+      panner.setPosition(rx, ry, rz);
+    }
+  });
+};

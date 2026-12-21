@@ -381,10 +381,35 @@
       <div id="v2PageCalibration" class="v2-tab-page">
         <div class="page-header">
           <div>
-            <h1 class="page-title">Kalibracja Akustyczna</h1>
-            <p class="page-subtitle">Test poszczególnych głośników 5.1.2, profil słuchawek HRTF oraz pomiar opóźnień mikrofonem</p>
+            <h1 class="page-title">Kalibracja Akustyczna &amp; Wirtualny Pokój 3D</h1>
+            <p class="page-subtitle">Ustaw kształt pokoju (metraż przy każdej ścianie) i przeciągnij podpisane kropki głośników w widoku z góry i z boku</p>
           </div>
         </div>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Wirtualny Pokój 3D — Przeciągnij rogi ścian (metry) i głośniki (góra + wysokość z boku)</div>
+            <div class="row">
+              <button id="vrApplyBtn" class="primary">Zastosuj pokój (3D + Kino 5.1.2)</button>
+              <button id="vrResetBtn">Resetuj pokój</button>
+            </div>
+          </div>
+          <div class="hint" id="vrStatusText" style="margin:0 0 10px;">
+            Białe kropki na rogach = <strong>ściany pokoju</strong> (długość w metrach obok każdej linii) • Kolorowe kropki = <strong>głośniki 5.1.2</strong> • Zielona kropka <strong>TY</strong> = miejsce słuchacza.
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:12px; margin-bottom:10px;">
+            <div class="mixer-view-box">
+              <div class="mixer-view-title">Widok z góry (Ściany w metrach + pozycje głośników)</div>
+              <canvas id="vrTopCanvas" width="480" height="380" style="width:100%; height:auto; display:block; border-radius:6px; touch-action:none;"></canvas>
+            </div>
+            <div class="mixer-view-box">
+              <div class="mixer-view-title">Widok z boku (Wysokość sufitu i głośników ↑↓)</div>
+              <canvas id="vrSideCanvas" width="480" height="380" style="width:100%; height:auto; display:block; border-radius:6px; touch-action:none;"></canvas>
+            </div>
+          </div>
+          <div id="vrAcousticsGrid" class="cv-metrics-grid"></div>
+        </section>
+
         <section class="card">
           <div class="panel-header">
             <div class="panel-title">Test kanałów 5.1.2</div>
@@ -1171,6 +1196,7 @@
   <script src="/lektor.js?v=2.1"></script>
   <script src="/i18n.js?v=2.1"></script>
   <script src="/addons.js?v=2.1"></script>
+  <script src="/virtual_room.js?v=2.2"></script>
   <script src="/v2_ui.js?v=2.1"></script>
 </body>
 </html>

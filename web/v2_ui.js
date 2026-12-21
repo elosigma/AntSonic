@@ -87,6 +87,7 @@
     } else if (tabName === "calibration") {
       if (typeof refreshCinemaDevices === "function") refreshCinemaDevices();
       if (typeof drawRoom === "function") drawRoom();
+      if (typeof window.initVirtualRoom === "function") window.initVirtualRoom();
       if (typeof window.ensureCalLiveRoom === "function") window.ensureCalLiveRoom();
     }
   }
