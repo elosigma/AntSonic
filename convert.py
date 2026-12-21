@@ -81,6 +81,94 @@ def find_cavern_decoder() -> Path | None:
     return None
 
 
+def find_ebu_adm_renderer() -> tuple[Path | None, Path | None]:
+    """Return (ear_render_exe, addons_py_dir) when the EBU ADM 3D add-on is installed and enabled."""
+    try:
+        import addons_manager
+        if not addons_manager.is_addon_active("ebu_adm"):
+            return None, None
+        py_dir = addons_manager.get_addons_py_dir()
+        for cand in (
+            py_dir / "bin" / "ear-render.exe",
+            py_dir / "Scripts" / "ear-render.exe",
+        ):
+            if cand.is_file():
+                return cand, py_dir
+        in_path = shutil.which("ear-render.exe") or shutil.which("ear-render")
+        if in_path:
+            return Path(in_path), py_dir
+    except Exception:
+        pass
+    return None, None
+
+
+def decode_with_oadec_ebu_adm(
+    input_path: Path,
+    audio_idx: int,
+    codec_name: str,
+    tmp_dir: Path,
+    oadec_path: Path,
+    ear_exe: Path,
+    addons_py_dir: Path | None,
+) -> Path | None:
+    """
+    Two-stage reference 3D Atmos pipeline when EBU ADM 3D add-on is active:
+      1. blast1see/oadec extracts true 3D objects to ADM BWF (.wav with axml/chna)
+      2. EBU ADM Renderer (ITU-R BS.2127, system 2+5+0 = 5.1.2) renders objects to 8ch WAV
+         (exact order: FL, FR, C, LFE, SL, SR, TopL, TopR).
+    """
+    ext = "thd" if codec_name == "truehd" else "ec3"
+    raw_track = tmp_dir / f"track.{ext}"
+    adm_base = tmp_dir / "oadec_adm_objects"
+    adm_wav = tmp_dir / "oadec_adm_objects.wav"
+    wav_out = tmp_dir / "ebu_adm_rendered_512.wav"
+    try:
+        run([
+            "ffmpeg", "-y", "-i", str(input_path),
+            "-map", f"0:{audio_idx}", "-c:a", "copy", str(raw_track),
+        ])
+        run([
+            str(oadec_path),
+            "decode",
+            "--format", "adm",
+            "--output", str(adm_base),
+            str(raw_track),
+        ])
+        if not adm_wav.is_file() or adm_wav.stat().st_size <= 44:
+            return None
+
+        env = os.environ.copy()
+        if addons_py_dir is not None:
+            prev = env.get("PYTHONPATH", "")
+            env["PYTHONPATH"] = f"{addons_py_dir}{os.pathsep}{prev}" if prev else str(addons_py_dir)
+
+        proc = subprocess.run(
+            [
+                str(ear_exe),
+                "-s", "2+5+0",
+                "--enable-block-duration-fix",
+                str(adm_wav),
+                str(wav_out),
+            ],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=0x08000000 if os.name == "nt" else 0,
+        )
+        if proc.returncode == 0 and wav_out.is_file() and wav_out.stat().st_size > 44:
+            return wav_out
+        print(f"[warn] EBU ADM Renderer fallback ({proc.returncode}): {(proc.stderr or proc.stdout)[:260]}")
+    except subprocess.CalledProcessError as e:
+        print(f"[warn] oadec ADM export skipped (stream may be channel-based without 3D objects): {(e.stderr or e.stdout)[:220]}")
+    finally:
+        raw_track.unlink(missing_ok=True)
+        adm_wav.unlink(missing_ok=True)
+    return None
+
+
 def decode_with_oadec(
     input_path: Path,
     audio_idx: int,
@@ -417,12 +505,21 @@ def convert_file(
     with tempfile.TemporaryDirectory(prefix="myatmos_") as tmp:
         tmp_dir = Path(tmp)
         oadec = find_oadec_decoder()
+        ear_exe, ear_py_dir = find_ebu_adm_renderer()
         cavern = find_cavern_decoder()
         decoder_used = "ffmpeg-fallback"
         stems = None
 
+        # Priority 0: oadec (ADM BWF objects) -> EBU ADM Renderer (ITU-R BS.2127 2+5+0) when EBU ADM 3D add-on is enabled!
+        if codec_name in ("truehd", "eac3") and oadec is not None and ear_exe is not None:
+            print(f"[info] EBU ADM 3D active -> oadec ADM BWF -> ear-render (ITU-R BS.2127 2+5+0)...")
+            wav_512 = decode_with_oadec_ebu_adm(input_path, audio_idx, codec_name, tmp_dir, oadec, ear_exe, ear_py_dir)
+            if wav_512 is not None:
+                stems = encode_stems_from_8ch_wav(wav_512, tmp_dir)
+                decoder_used = f"oadec+ebu-adm-{codec_name}-5.1.2"
+
         # Priority 1: Built-in blast1see/oadec (TRUE Dolby TrueHD Atmos & E-AC-3 JOC 3D objects!)
-        if codec_name in ("truehd", "eac3", "ac3") and oadec is not None:
+        if stems is None and codec_name in ("truehd", "eac3", "ac3") and oadec is not None:
             print(f"[info] Using built-in oadec ({oadec}) -> decoding TRUE {codec_name.upper()} 3D Atmos objects (5.1.2)!")
             wav_512 = decode_with_oadec(input_path, audio_idx, codec_name, tmp_dir, oadec, layout="5.1.2")
             if wav_512 is not None:

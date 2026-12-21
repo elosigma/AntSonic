@@ -203,7 +203,7 @@ ADDONS_CATALOG: list[dict] = [
         "name": "EBU ADM Renderer (ITU-R BS.2127)",
         "desc": "Opcjonalny referencyjny renderer obiektów 3D ADM w Pythonie (współpracuje z oadec i Wirtualnym Pokojem 3D). Po instalacji dodaje zakładkę „EBU ADM 3D”.",
         "kind": "pip",
-        "packages": ["ear"],
+        "packages": ["ear", "setuptools<81"],
         "importCheck": "ear",
         "defaultEnabled": False,
         "recommended": True,
@@ -344,6 +344,21 @@ def list_addons() -> list[dict]:
             "error": str(st.get("error", "")),
         })
     return out
+
+
+def is_addon_active(addon_id: str) -> bool:
+    """Return True if an add-on is enabled (and installed for pip/github add-ons)."""
+    meta = next((x for x in ADDONS_CATALOG if x["id"] == addon_id), None)
+    if meta is None:
+        return False
+    state = _load_addons_state()
+    saved = state.get(addon_id) or {}
+    if meta["kind"] == "builtin":
+        return bool(saved.get("enabled", meta["defaultEnabled"]))
+    if meta["kind"] == "pip":
+        installed = _is_pkg_installed(meta.get("importCheck", ""))
+        return bool(installed and saved.get("enabled", installed))
+    return bool(saved.get("installed", False) and saved.get("enabled", False))
 
 
 def toggle_addon(addon_id: str, enabled: bool) -> dict:
