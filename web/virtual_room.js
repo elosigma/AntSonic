@@ -231,6 +231,22 @@
     if (rh && document.activeElement !== rh) rh.value = dims.h.toFixed(2);
   }
 
+  function drawRoundedPill(ctx, x, y, w, h, r, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+
   function drawTopView() {
     const cv = $("vrTopCanvas");
     if (!cv) return;
@@ -238,16 +254,13 @@
     const W = cv.width, H = cv.height;
 
     ctx.clearRect(0, 0, W, H);
-    const bg = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, W * 0.7);
-    bg.addColorStop(0, "#171c26");
-    bg.addColorStop(1, "#0d1016");
-    ctx.fillStyle = bg;
+    ctx.fillStyle = "#191919";
     ctx.fillRect(0, 0, W, H);
 
-    // 0.5m metric grid with crisp 1m accent lines
+    // Crisp 0.5m metric CAD grid (Fluent 2 spec)
     for (let m = -4; m <= 4; m += 0.5) {
       const major = Math.abs(m % 1) < 0.01;
-      ctx.strokeStyle = major ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.03)";
+      ctx.strokeStyle = major ? "rgba(255,255,255,0.065)" : "rgba(255,255,255,0.025)";
       ctx.lineWidth = 1;
       const p1 = topToPx(cv, m, -4), p2 = topToPx(cv, m, 4);
       ctx.beginPath(); ctx.moveTo(p1.px, p1.py); ctx.lineTo(p2.px, p2.py); ctx.stroke();
@@ -255,136 +268,166 @@
       ctx.beginPath(); ctx.moveTo(q1.px, q1.py); ctx.lineTo(q2.px, q2.py); ctx.stroke();
     }
 
-    // Room polygon from 4 draggable corners
+    // Room floor & architectural thick walls
     const pts = room.corners.map((c) => topToPx(cv, c.x, c.z));
     ctx.beginPath();
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py)));
     ctx.closePath();
-    ctx.fillStyle = "rgba(96, 205, 255, 0.08)";
+    ctx.fillStyle = "#22252b";
     ctx.fill();
-    ctx.strokeStyle = "rgba(96, 205, 255, 0.85)";
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = "#3f3f46";
+    ctx.lineWidth = 6;
+    ctx.lineJoin = "round";
     ctx.stroke();
-
-    // Glowing TV / Screen bar on the front wall (between corner 0 and 1)
-    const tvLx = pts[0].px + (pts[1].px - pts[0].px) * 0.25;
-    const tvLy = pts[0].py + (pts[1].py - pts[0].py) * 0.25;
-    const tvRx = pts[0].px + (pts[1].px - pts[0].px) * 0.75;
-    const tvRy = pts[0].py + (pts[1].py - pts[0].py) * 0.75;
     ctx.strokeStyle = "#60cdff";
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.lineJoin = "miter";
+
+    // TV / Screen bar on the front wall (between corner 0 and 1)
+    const tvLx = pts[0].px + (pts[1].px - pts[0].px) * 0.28;
+    const tvLy = pts[0].py + (pts[1].py - pts[0].py) * 0.28;
+    const tvRx = pts[0].px + (pts[1].px - pts[0].px) * 0.72;
+    const tvRy = pts[0].py + (pts[1].py - pts[0].py) * 0.72;
+    ctx.strokeStyle = "#60cdff";
+    ctx.lineWidth = 4.5;
     ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(tvLx, tvLy); ctx.lineTo(tvRx, tvRy); ctx.stroke();
     ctx.lineCap = "butt";
 
-    // Wall length labels in real meters next to EVERY wall!
-    ctx.font = "600 11px 'Cascadia Mono', Consolas, monospace";
+    // External CAD dimension lines + clean meter badges outside each wall
+    ctx.font = "600 10.5px 'Cascadia Code', Consolas, monospace";
     for (let i = 0; i < 4; i++) {
       const a = room.corners[i], b = room.corners[(i + 1) % 4];
       const lenM = Math.hypot(b.x - a.x, b.z - a.z);
       const pa = pts[i], pb = pts[(i + 1) % 4];
-      const mx = (pa.px + pb.px) / 2, my = (pa.py + pb.py) / 2;
-      const nx = -(pb.py - pa.py), ny = pb.px - pa.px;
-      const nLen = Math.hypot(nx, ny) || 1;
-      const ox = mx - (nx / nLen) * 16, oy = my - (ny / nLen) * 16;
-      const tag = i === 0 ? `EKRAN • ${lenM.toFixed(2)} m` : `${lenM.toFixed(2)} m`;
-      const tw = ctx.measureText(tag).width + 12;
-      ctx.fillStyle = "rgba(12, 16, 24, 0.92)";
-      ctx.fillRect(ox - tw / 2, oy - 9, tw, 18);
-      ctx.strokeStyle = "rgba(96,205,255,0.28)";
+      const dx = pb.px - pa.px, dy = pb.py - pa.py;
+      const segLen = Math.hypot(dx, dy) || 1;
+      // Outward unit normal
+      const nx = dy / segLen, ny = -dx / segLen;
+      const dOff = 18;
+      const ax = pa.px + nx * dOff, ay = pa.py + ny * dOff;
+      const bx = pb.px + nx * dOff, by = pb.py + ny * dOff;
+
+      // Dimension witness ticks + line
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
       ctx.lineWidth = 1;
-      ctx.strokeRect(ox - tw / 2, oy - 9, tw, 18);
-      ctx.fillStyle = i === 0 ? "#60cdff" : "#e2edf8";
+      ctx.beginPath();
+      ctx.moveTo(pa.px + nx * 6, pa.py + ny * 6); ctx.lineTo(ax + nx * 3, ay + ny * 3);
+      ctx.moveTo(pb.px + nx * 6, pb.py + ny * 6); ctx.lineTo(bx + nx * 3, by + ny * 3);
+      ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      const tag = i === 0 ? `TV • ${lenM.toFixed(2)} m` : `${lenM.toFixed(2)} m`;
+      const tw = ctx.measureText(tag).width + 12;
+      drawRoundedPill(ctx, mx - tw / 2, my - 9, tw, 18, 4, "#1c1c1c", i === 0 ? "rgba(96,205,255,0.45)" : "#3f3f46");
+      ctx.fillStyle = i === 0 ? "#60cdff" : "#d4d4d8";
       ctx.textAlign = "center";
-      ctx.fillText(tag, ox, oy + 3.5);
+      ctx.fillText(tag, mx, my + 3.5);
     }
 
-    // Draggable room corner handles
+    // Draggable room corner handles (clean architectural squares)
     pts.forEach((p, idx) => {
       const active = (dragTarget && dragTarget.type === "corner" && dragTarget.id === idx) ||
                      (hoverTarget && hoverTarget.type === "corner" && hoverTarget.id === idx);
-      ctx.fillStyle = active ? "#ffb900" : "#ffffff";
-      ctx.strokeStyle = "#0b0e14";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(p.px, p.py, active ? 7.5 : 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      const sz = active ? 10 : 7;
+      ctx.fillStyle = active ? "#ffb900" : "#f3f3f3";
+      ctx.strokeStyle = "#191919";
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(p.px - sz / 2, p.py - sz / 2, sz, sz);
+      ctx.strokeRect(p.px - sz / 2, p.py - sz / 2, sz, sz);
     });
 
-    // Listener dot ("TY / Słuchacz") + acoustic distance rings
+    // Listener sofa/seat + subtle acoustic rings (1m, 2m)
     const lp = topToPx(cv, room.listener.x, room.listener.z);
     [1.0, 2.0].forEach((radM) => {
       const edge = topToPx(cv, room.listener.x + radM, room.listener.z);
       ctx.strokeStyle = "rgba(108, 203, 95, 0.14)";
       ctx.lineWidth = 1;
-      ctx.setLineDash([3, 5]);
+      ctx.setLineDash([3, 4]);
       ctx.beginPath(); ctx.arc(lp.px, lp.py, Math.abs(edge.px - lp.px), 0, Math.PI * 2); ctx.stroke();
     });
     ctx.setLineDash([]);
 
-    // Distance rays to speakers (highlight selected speaker)
-    SPK_META.forEach((m) => {
-      const sp = topToPx(cv, room.speakers[m.key].x, room.speakers[m.key].z);
-      const isSel = selectedSpk === m.key;
-      ctx.setLineDash(isSel ? [5, 3] : [3, 5]);
-      ctx.strokeStyle = isSel ? m.color : "rgba(255,255,255,0.12)";
-      ctx.lineWidth = isSel ? 1.8 : 1;
+    // Active distance ray ONLY to selected speaker (clean, uncluttered)
+    const selSpkObj = room.speakers[selectedSpk];
+    const selMeta = SPK_META.find((m) => m.key === selectedSpk);
+    if (selSpkObj && selMeta) {
+      const sp = topToPx(cv, selSpkObj.x, selSpkObj.z);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = selMeta.color;
+      ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(lp.px, lp.py); ctx.lineTo(sp.px, sp.py); ctx.stroke();
-    });
-    ctx.setLineDash([]);
+      ctx.setLineDash([]);
 
-    // Draw Listener with forward-facing arrow
+      const d3d = Math.hypot(selSpkObj.x - room.listener.x, selSpkObj.y - room.listener.y, selSpkObj.z - room.listener.z);
+      const dmx = (lp.px + sp.px) / 2, dmy = (lp.py + sp.py) / 2;
+      const dTag = `${d3d.toFixed(2)} m`;
+      ctx.font = "600 10px 'Cascadia Code', Consolas, monospace";
+      const dtw = ctx.measureText(dTag).width + 10;
+      drawRoundedPill(ctx, dmx - dtw / 2, dmy - 8, dtw, 16, 4, "#191919", selMeta.color);
+      ctx.fillStyle = "#f3f3f3";
+      ctx.textAlign = "center";
+      ctx.fillText(dTag, dmx, dmy + 3);
+    }
+
+    // Listener armchair silhouette + forward indicator
+    drawRoundedPill(ctx, lp.px - 18, lp.py - 8, 36, 20, 6, "rgba(108, 203, 95, 0.16)", "rgba(108, 203, 95, 0.65)");
     ctx.fillStyle = "#6ccb5f";
-    ctx.strokeStyle = "#ffffff";
+    ctx.strokeStyle = "#191919";
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(lp.px, lp.py, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(lp.px, lp.py - 16);
-    ctx.lineTo(lp.px - 5, lp.py - 10);
-    ctx.lineTo(lp.px + 5, lp.py - 10);
+    ctx.lineTo(lp.px - 4.5, lp.py - 10);
+    ctx.lineTo(lp.px + 4.5, lp.py - 10);
     ctx.closePath();
     ctx.fillStyle = "#6ccb5f";
     ctx.fill();
-    ctx.fillStyle = "#0b0e14";
-    ctx.font = "800 9.5px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "#07131a";
+    ctx.font = "700 9px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("TY", lp.px, lp.py + 3.5);
+    ctx.fillText("TY", lp.px, lp.py + 3.2);
 
-    // Draw labeled speaker dots
+    // Draw crisp speaker badges with short code inside (no overlapping long text!)
     SPK_META.forEach((m) => {
       const s = room.speakers[m.key];
       const p = topToPx(cv, s.x, s.z);
       const isSel = selectedSpk === m.key;
       const isDrag = dragTarget && dragTarget.type === "speaker" && dragTarget.id === m.key;
       const isHov = hoverTarget && hoverTarget.type === "speaker" && hoverTarget.id === m.key;
-      const r = isDrag ? 11.5 : (isSel || isHov ? 10 : 8);
+      const r = isDrag ? 13 : (isSel || isHov ? 12 : 10.5);
 
       if (isSel) {
-        ctx.strokeStyle = m.color + "66";
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p.px, p.py, r + 4, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.fillStyle = m.color;
-      ctx.strokeStyle = isSel || isDrag ? "#ffffff" : "#0b0e14";
+      ctx.strokeStyle = isSel || isDrag ? "#ffffff" : "#191919";
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(p.px, p.py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      ctx.font = isSel ? "700 11px 'Segoe UI', sans-serif" : "600 10px 'Segoe UI', sans-serif";
+      const code = m.short.replace("Top", "T");
+      ctx.font = "700 9px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(`${m.short} (${m.label})`, p.px, p.py - 14);
+      ctx.fillStyle = "#07131a";
+      ctx.fillText(code, p.px, p.py + 3.2);
 
+      // Show full label pill ONLY for selected/hovered speaker so map stays crystal clean
       if (isSel || isDrag || isHov) {
-        const d = Math.hypot(s.x - room.listener.x, s.y - room.listener.y, s.z - room.listener.z);
-        ctx.font = "600 10px 'Cascadia Mono', monospace";
-        ctx.fillStyle = "#ffb900";
-        ctx.fillText(`${d.toFixed(2)} m`, p.px, p.py + 22);
+        const lbl = `${m.short} • ${m.label}`;
+        ctx.font = "600 10px 'Segoe UI', sans-serif";
+        const tw = ctx.measureText(lbl).width + 10;
+        drawRoundedPill(ctx, p.px - tw / 2, p.py - r - 21, tw, 17, 4, "#191919", m.color);
+        ctx.fillStyle = "#f3f3f3";
+        ctx.fillText(lbl, p.px, p.py - r - 9);
       }
     });
   }
 
-  // ---- Drawing: SIDE VIEW (Z / Y Height) ----
+  // ---- Drawing: SIDE VIEW (Z / Y Height — Architectural Cross-Section) ----
   function drawSideView() {
     const cv = $("vrSideCanvas");
     if (!cv) return;
@@ -392,20 +435,23 @@
     const W = cv.width, H = cv.height;
 
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = "#12141a";
+    ctx.fillStyle = "#191919";
     ctx.fillRect(0, 0, W, H);
 
-    // Horizontal height lines every 0.5m
-    ctx.strokeStyle = "rgba(255,255,255,0.06)";
-    ctx.lineWidth = 1;
-    ctx.font = "10px 'Cascadia Mono', monospace";
-    ctx.fillStyle = "#7f8ea3";
+    // Horizontal height reference grid every 0.5m
+    ctx.font = "10px 'Cascadia Code', Consolas, monospace";
     ctx.textAlign = "right";
     for (let y = 0; y <= 4.0; y += 0.5) {
+      const major = Math.abs(y % 1) < 0.01;
+      ctx.strokeStyle = major ? "rgba(255,255,255,0.065)" : "rgba(255,255,255,0.025)";
+      ctx.lineWidth = 1;
       const p1 = sideToPx(cv, -4, y);
       const p2 = sideToPx(cv, 4, y);
       ctx.beginPath(); ctx.moveTo(p1.px, p1.py); ctx.lineTo(p2.px, p2.py); ctx.stroke();
-      if (y % 1 === 0) ctx.fillText(`${y.toFixed(0)}m`, 36, p1.py + 3);
+      if (major) {
+        ctx.fillStyle = "#767676";
+        ctx.fillText(`${y.toFixed(0)}m`, 36, p1.py + 3.5);
+      }
     }
 
     // Room cross-section box (Floor 0m -> Ceiling room.ceilingH, zMin -> zMax)
@@ -414,60 +460,145 @@
     const fr = sideToPx(cv, zMax, 0);
     const cl = sideToPx(cv, zMin, room.ceilingH);
     const cr = sideToPx(cv, zMax, room.ceilingH);
+    const roomPxW = cr.px - cl.px;
+    const roomPxH = fl.py - cl.py;
 
-    ctx.fillStyle = "rgba(96, 205, 255, 0.07)";
-    ctx.fillRect(cl.px, cl.py, cr.px - cl.px, fl.py - cl.py);
-    ctx.strokeStyle = "rgba(96, 205, 255, 0.78)";
-    ctx.lineWidth = 2.2;
-    ctx.strokeRect(cl.px, cl.py, cr.px - cl.px, fl.py - cl.py);
+    // Room interior fill
+    ctx.fillStyle = "#22252b";
+    ctx.fillRect(cl.px, cl.py, roomPxW, roomPxH);
 
-    // Draggable Ceiling Height Handle
+    // Floor slab hatching under 0m
+    ctx.fillStyle = "#2b2b2b";
+    ctx.fillRect(cl.px - 6, fl.py, roomPxW + 12, 8);
+    ctx.strokeStyle = "#3f3f46";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cl.px - 6, fl.py); ctx.lineTo(cr.px + 6, fl.py); ctx.stroke();
+
+    // Side walls & ceiling architectural border
+    ctx.strokeStyle = "#3f3f46";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(cl.px, cl.py, roomPxW, roomPxH);
+    ctx.strokeStyle = "#60cdff";
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(cl.px, cl.py, roomPxW, roomPxH);
+
+    // TV mounted on front wall (left side of cross-section)
+    const tvBot = sideToPx(cv, zMin, 0.75).py;
+    const tvTop = sideToPx(cv, zMin, 1.55).py;
+    ctx.strokeStyle = "#60cdff";
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cl.px + 4, tvBot); ctx.lineTo(cl.px + 4, tvTop); ctx.stroke();
+    ctx.lineCap = "butt";
+
+    // Ear-level reference dashed line across the room
+    const earY = sideToPx(cv, zMin, room.listener.y).py;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(108, 203, 95, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cl.px + 4, earY); ctx.lineTo(cr.px - 4, earY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Right-side CAD height dimension arrow
+    const dimX = cr.px + 14;
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cr.px + 4, cl.py); ctx.lineTo(dimX + 4, cl.py);
+    ctx.moveTo(cr.px + 4, fl.py); ctx.lineTo(dimX + 4, fl.py);
+    ctx.moveTo(dimX, cl.py); ctx.lineTo(dimX, fl.py);
+    ctx.stroke();
+
+    // Draggable Ceiling Height Handle + pill
     const cmx = (cl.px + cr.px) / 2;
     const ceilActive = (dragTarget && dragTarget.type === "ceiling") || (hoverTarget && hoverTarget.type === "ceiling");
-    ctx.fillStyle = ceilActive ? "#ffb900" : "#ffffff";
-    ctx.strokeStyle = "#0b0e14";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cmx, cl.py, ceilActive ? 7.5 : 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    ctx.font = "600 11px 'Cascadia Mono', monospace";
+    drawRoundedPill(ctx, cmx - 76, cl.py - 22, 152, 18, 4, "#1c1c1c", ceilActive ? "#ffb900" : "rgba(96,205,255,0.45)");
+    ctx.font = "600 10.5px 'Cascadia Code', Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillStyle = "#60cdff";
-    ctx.fillText(`SUFIT • Wysokość: ${room.ceilingH.toFixed(2)} m (przeciągnij ↑↓)`, cmx, cl.py - 10);
-    ctx.fillStyle = "#9ab0c9";
-    ctx.fillText("◀ PRZÓD (Ekran)", fl.px + 54, fl.py + 20);
-    ctx.fillText("TYŁ ▶", fr.px - 24, fl.py + 20);
+    ctx.fillStyle = ceilActive ? "#ffb900" : "#60cdff";
+    ctx.fillText(`SUFIT • ${room.ceilingH.toFixed(2)} m ↑↓`, cmx, cl.py - 9.5);
 
-    // Listener in side view
-    const lp = sideToPx(cv, room.listener.z, room.listener.y);
-    ctx.fillStyle = "#6ccb5f";
-    ctx.strokeStyle = "#ffffff";
+    ctx.fillStyle = ceilActive ? "#ffb900" : "#f3f3f3";
+    ctx.strokeStyle = "#191919";
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(lp.px, lp.py, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 10px 'Segoe UI', sans-serif";
-    ctx.fillText("TY", lp.px, lp.py + 3.5);
-    ctx.font = "10px 'Cascadia Mono', monospace";
-    ctx.fillStyle = "#6ccb5f";
-    ctx.fillText(`${room.listener.y.toFixed(2)}m`, lp.px, lp.py + 21);
+    ctx.beginPath(); ctx.arc(cmx, cl.py, ceilActive ? 7 : 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-    // Speaker height dots
-    SPK_META.forEach((m, idx) => {
+    // Front / Rear floor labels
+    ctx.font = "600 10px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "#a6a6a6";
+    ctx.textAlign = "left";
+    ctx.fillText("PRZÓD (TV)", cl.px, fl.py + 22);
+    ctx.textAlign = "right";
+    ctx.fillText("TYŁ", cr.px, fl.py + 22);
+
+    // Listener silhouette in side view
+    const lp = sideToPx(cv, room.listener.z, room.listener.y);
+    ctx.strokeStyle = "rgba(108, 203, 95, 0.5)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lp.px, lp.py + 10);
+    ctx.lineTo(lp.px, fl.py);
+    ctx.stroke();
+    ctx.fillStyle = "#6ccb5f";
+    ctx.strokeStyle = "#191919";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(lp.px, lp.py, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#07131a";
+    ctx.font = "700 9px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("TY", lp.px, lp.py + 3.2);
+    ctx.font = "10px 'Cascadia Code', Consolas, monospace";
+    ctx.fillStyle = "#6ccb5f";
+    ctx.fillText(`Uszy ${room.listener.y.toFixed(2)}m`, lp.px, fl.py + 22);
+
+    // Speaker height dots with slight L/R horizontal offset so pairs NEVER overlap!
+    const lrOffset = { FL: -8, FR: 8, SL: -8, SR: 8, TopL: -8, TopR: 8, C: 0 };
+    SPK_META.forEach((m) => {
       const s = room.speakers[m.key];
-      const p = sideToPx(cv, s.z, s.y);
+      const baseP = sideToPx(cv, s.z, s.y);
+      const px = baseP.px + (lrOffset[m.key] || 0);
+      const py = baseP.py;
+      const isSel = selectedSpk === m.key;
       const isDrag = dragTarget && dragTarget.type === "speaker" && dragTarget.id === m.key;
       const isHov = hoverTarget && hoverTarget.type === "speaker" && hoverTarget.id === m.key;
-      const r = isDrag ? 11 : (isHov ? 9.5 : 8);
+      const r = isDrag ? 12 : (isSel || isHov ? 11 : 9.5);
 
+      // Vertical drop/mount line to ceiling (for Top) or floor (for bed)
+      ctx.setLineDash([2, 3]);
+      ctx.strokeStyle = isSel ? m.color : "rgba(255,255,255,0.14)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px, m.isTop ? cl.py : fl.py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (isSel) {
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(px, py, r + 3.5, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.fillStyle = m.color;
-      ctx.strokeStyle = isDrag ? "#ffffff" : "#0b0e14";
+      ctx.strokeStyle = isSel || isDrag ? "#ffffff" : "#191919";
       ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(p.px, p.py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      // Alternate label above/below slightly so L/R pairs at same Z don't overlap
-      const yOff = idx % 2 === 0 ? -12 : 20;
-      ctx.font = "600 10px 'Segoe UI', sans-serif";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(`${m.short} ${s.y.toFixed(1)}m`, p.px, p.py + yOff);
+      const code = m.short.replace("Top", "T");
+      ctx.font = "700 8.5px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#07131a";
+      ctx.fillText(code, px, py + 3);
+
+      // Show clean height pill ONLY for selected/hovered speaker
+      if (isSel || isDrag || isHov) {
+        const tag = `${m.short} • ${s.y.toFixed(2)} m`;
+        ctx.font = "600 10px 'Cascadia Code', Consolas, monospace";
+        const tw = ctx.measureText(tag).width + 10;
+        const ty = m.isTop ? py + r + 5 : py - r - 21;
+        drawRoundedPill(ctx, px - tw / 2, ty, tw, 17, 4, "#191919", m.color);
+        ctx.fillStyle = "#f3f3f3";
+        ctx.fillText(tag, px, ty + 11.5);
+      }
     });
   }
 
@@ -502,9 +633,12 @@
   }
 
   function hitTestSide(cv, px, py) {
+    const lrOffset = { FL: -8, FR: 8, SL: -8, SR: 8, TopL: -8, TopR: 8, C: 0 };
     for (const m of SPK_META) {
       const p = sideToPx(cv, room.speakers[m.key].z, room.speakers[m.key].y);
-      if (Math.hypot(px - p.px, py - p.py) <= 14) return { view: "side", type: "speaker", id: m.key };
+      if (Math.hypot(px - (p.px + (lrOffset[m.key] || 0)), py - p.py) <= 14) {
+        return { view: "side", type: "speaker", id: m.key };
+      }
     }
     const lp = sideToPx(cv, room.listener.z, room.listener.y);
     if (Math.hypot(px - lp.px, py - lp.py) <= 14) return { view: "side", type: "listener", id: "L" };
