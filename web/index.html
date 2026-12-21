@@ -50,6 +50,22 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
           <span>Lektor AI</span>
         </button>
+        <button class="v2-nav-btn" data-v2-tab="addon_ebu_adm" data-addon-tab="ebu_adm" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 0 0 18"/><path d="M12 3a14 14 0 0 1 0 18"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+          <span>EBU ADM 3D</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="addon_subtitles" data-addon-tab="subtitles_ai" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="14" x2="14" y2="14"/><line x1="6" y1="10" x2="18" y2="10"/></svg>
+          <span>Napisy AI</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="addon_spotdl" data-addon-tab="spotdl" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Spotify Offline</span>
+        </button>
+        <button class="v2-nav-btn" data-v2-tab="addon_upscaler" data-addon-tab="upscaler_4k" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span>Upscaling 4K</span>
+        </button>
         <button class="v2-nav-btn" data-v2-tab="settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Ustawienia</span>
@@ -1168,6 +1184,71 @@
 
           <div id="musicVuGrid" class="cv-metrics-grid" style="margin-bottom:12px;"></div>
           <div id="musicPlaylist" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
+        </section>
+      </div>
+
+      <!-- Dynamic Add-on Pages (shown in sidebar once enabled/installed in Ustawienia -> Dodatki) -->
+      <div id="v2PageAddonEbuAdm" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">EBU ADM 3D Renderer (oadec + ITU-R BS.2127)</h1>
+            <p class="page-subtitle">Zaawansowane renderowanie obiektów 3D Atmos (TrueHD / E-AC-3 JOC) z wbudowanego silnika oadec pod geometrię Twojego Wirtualnego Pokoju 3D</p>
+          </div>
+          <span class="pill">oadec v0.17.0 + EBU ADM</span>
+        </div>
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Silnik obiektowy 3D aktywny</div>
+          </div>
+          <p class="hint" style="margin:0;">Wbudowany dekoder <strong>blast1see/oadec</strong> obsługuje automatycznie ścieżki <strong>Dolby TrueHD Atmos</strong> oraz <strong>E-AC-3 JOC</strong> w zakładce <strong>Konwertowanie</strong>, a dodatek <strong>EBU ADM Renderer (ear)</strong> jest gotowy do precyzyjnego renderowania plików ADM BWF pod współrzędne Twoich głośników z zakładki <strong>Kalibracja → Wirtualny Pokój 3D</strong>.</p>
+        </section>
+      </div>
+
+      <div id="v2PageAddonSubtitles" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Napisy AI &amp; Auto-Synchronizacja (.srt)</h1>
+            <p class="page-subtitle">Automatyczne napisy na GPU (faster-whisper) oraz 1-klik dopasowanie rozjechanych napisów (ffsubsync)</p>
+          </div>
+          <span class="pill">faster-whisper + ffsubsync</span>
+        </div>
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Moduł Napisy AI gotowy</div>
+          </div>
+          <p class="hint" style="margin:0;">Dodatek <strong>faster-whisper + ffsubsync</strong> został aktywowany. Możesz teraz generować i synchronizować napisy `.srt` bezpośrednio dla filmów z biblioteki AntSonic.</p>
+        </section>
+      </div>
+
+      <div id="v2PageAddonSpotdl" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Spotify Offline Downloader (spotDL)</h1>
+            <p class="page-subtitle">Pobieranie playlist Spotify z okładkami i tagami do odtwarzacza Muzyka 5.1.2</p>
+          </div>
+          <span class="pill">spotDL</span>
+        </div>
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Moduł Spotify Offline aktywny</div>
+          </div>
+          <p class="hint" style="margin:0;">Dodatek <strong>spotDL</strong> został aktywowany. Pobrane utwory MP3/M4A możesz od razu wrzucać do zakładki <strong>Muzyka &amp; Przeglądarka → MP3 / Karaoke / Wizualizacja</strong>.</p>
+        </section>
+      </div>
+
+      <div id="v2PageAddonUpscaler" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">AI Upscaling 4K (Real-ESRGAN)</h1>
+            <p class="page-subtitle">Podbijanie jakości filmów 720p / 1080p do 4K na karcie NVIDIA RTX</p>
+          </div>
+          <span class="pill">Real-ESRGAN GPU</span>
+        </div>
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Moduł AI Upscaling 4K aktywny</div>
+          </div>
+          <p class="hint" style="margin:0;">Dodatek <strong>Real-ESRGAN</strong> został włączony w AntSonic. Pobierz przenośny pakiet Windows ze strony wydań GitHub (`xinntao/Real-ESRGAN/releases`) do folderu <code>tools/realesrgan/</code>.</p>
         </section>
       </div>
 

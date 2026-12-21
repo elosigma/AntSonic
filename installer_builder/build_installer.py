@@ -120,10 +120,10 @@ def build_payload_zip(out_zip: Path, built_exe: Path, wheels_dir: Path, py_insta
                         if p.is_file() and "__pycache__" not in p.parts and p.suffix.lower() != ".pyc":
                             zf.write(p, f"dubbing/{p.relative_to(AUTODUB_SRC).as_posix()}")
 
-        # 5. Cavernize Atmos decoder
-        cav_dir = APP_DIR / "tools" / "cavernize"
-        if cav_dir.is_dir():
-            for p in cav_dir.rglob("*"):
+        # 5. Built-in oadec (blast1see/oadec) TrueHD Atmos + E-AC-3 JOC 3D object decoder
+        oadec_dir = APP_DIR / "tools" / "oadec"
+        if oadec_dir.is_dir():
+            for p in oadec_dir.rglob("*"):
                 if p.is_file():
                     zf.write(p, p.relative_to(APP_DIR).as_posix())
 

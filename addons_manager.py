@@ -184,6 +184,18 @@ ADDONS_CATALOG: list[dict] = [
         "repoUrl": "https://github.com/jaakkopasanen/AutoEq",
     },
     {
+        "id": "ebu_adm",
+        "name": "EBU ADM Renderer (ITU-R BS.2127)",
+        "desc": "Opcjonalny referencyjny renderer obiektów 3D ADM w Pythonie (współpracuje z oadec i Wirtualnym Pokojem 3D). Po instalacji dodaje zakładkę „EBU ADM 3D”.",
+        "kind": "pip",
+        "packages": ["ear"],
+        "importCheck": "ear",
+        "defaultEnabled": False,
+        "sizeHint": "~18 MB",
+        "category": "audio",
+        "repoUrl": "https://github.com/ebu/ebu_adm_renderer",
+    },
+    {
         "id": "shazam",
         "name": "„Jaka to piosenka?” (ShazamIO)",
         "desc": "Przycisk w odtwarzaczu rozpoznający piosenkę lecącą w aktualnej scenie filmu.",

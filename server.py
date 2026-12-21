@@ -1733,13 +1733,16 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
         if path == "/api/info":
             port = self.server.server_address[1]
             ip = get_lan_ip()
+            oadec = converter.find_oadec_decoder()
             cavern = converter.find_cavern_decoder()
+            tool_name = "oadec (TrueHD+EAC3 Atmos)" if oadec else (cavern.name if cavern else None)
             return self.send_json({
                 "lanUrl": f"http://{ip}:{port}",
                 "remoteUrl": f"http://{ip}:{port}/remote",
                 "port": port,
-                "cavernReady": cavern is not None,
-                "cavernTool": cavern.name if cavern else None,
+                "oadecReady": oadec is not None,
+                "cavernReady": (oadec is not None) or (cavern is not None),
+                "cavernTool": tool_name,
                 "videoModes": converter.VIDEO_MODES,
             })
 

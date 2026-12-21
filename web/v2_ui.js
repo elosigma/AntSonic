@@ -11,6 +11,10 @@
     settings: document.getElementById("v2PageSettings"),
     dubbing: document.getElementById("v2PageDubbing"),
     lektor: document.getElementById("v2PageLektor"),
+    addon_ebu_adm: document.getElementById("v2PageAddonEbuAdm"),
+    addon_subtitles: document.getElementById("v2PageAddonSubtitles"),
+    addon_spotdl: document.getElementById("v2PageAddonSpotdl"),
+    addon_upscaler: document.getElementById("v2PageAddonUpscaler"),
   };
 
   let currentTab = "player";
@@ -36,6 +40,10 @@
     calibration: "Kalibracja",
     dubbing: "Dubbing PL (AutoDub Studio)",
     lektor: "Lektor AI (Lektor Studio)",
+    addon_ebu_adm: "EBU ADM 3D",
+    addon_subtitles: "Napisy AI",
+    addon_spotdl: "Spotify Offline",
+    addon_upscaler: "Upscaling 4K",
     settings: "Ustawienia",
   };
 

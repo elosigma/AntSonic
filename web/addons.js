@@ -25,6 +25,15 @@
       lekBtn.style.display = map.lektor.enabled ? "" : "none";
     }
 
+    // Dynamically show/hide sidebar tabs for every downloadable Add-on!
+    document.querySelectorAll(".v2-nav-btn[data-addon-tab]").forEach((btn) => {
+      const aid = btn.dataset.addonTab;
+      const meta = map[aid];
+      if (meta) {
+        btn.style.display = meta.enabled ? "" : "none";
+      }
+    });
+
     // Toggle optional controls in Music & Player
     const karBtn = $("musicKaraokeBtn");
     if (karBtn && map.karaoke) {

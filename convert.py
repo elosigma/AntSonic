@@ -53,6 +53,22 @@ def run(cmd: list[str], check: bool = True, env: dict | None = None) -> subproce
     return subprocess.run(cmd, check=check, capture_output=True, text=True, env=env, creationflags=CREATE_NO_WINDOW)
 
 
+def find_oadec_decoder() -> Path | None:
+    """Locate built-in blast1see/oadec Rust decoder (TrueHD Atmos + E-AC-3 JOC)."""
+    oadec_dir = TOOLS_DIR / "oadec"
+    if oadec_dir.is_dir():
+        for p in oadec_dir.rglob("oadec.exe"):
+            if p.is_file():
+                return p
+    direct = TOOLS_DIR / "oadec.exe"
+    if direct.is_file():
+        return direct
+    in_path = shutil.which("oadec.exe") or shutil.which("oadec")
+    if in_path:
+        return Path(in_path)
+    return None
+
+
 def find_cavern_decoder() -> Path | None:
     candidates = [
         TOOLS_DIR / "cavernize" / "CavernizeGUI.exe",
@@ -62,6 +78,43 @@ def find_cavern_decoder() -> Path | None:
     for c in candidates:
         if c and c.is_file():
             return c
+    return None
+
+
+def decode_with_oadec(
+    input_path: Path,
+    audio_idx: int,
+    codec_name: str,
+    tmp_dir: Path,
+    oadec_path: Path,
+    layout: str = "5.1.2",
+) -> Path | None:
+    """
+    Extract TrueHD Atmos (.thd) or E-AC-3 JOC (.ec3) / AC-3 (.ac3) elementary stream
+    and decode true 3D Atmos objects directly to 5.1.2 WAV via blast1see/oadec.
+    """
+    ext = "thd" if codec_name == "truehd" else ("ec3" if codec_name == "eac3" else "ac3")
+    raw_track = tmp_dir / f"track.{ext}"
+    wav_out = tmp_dir / "oadec_decoded_512.wav"
+    try:
+        run([
+            "ffmpeg", "-y", "-i", str(input_path),
+            "-map", f"0:{audio_idx}", "-c:a", "copy", str(raw_track),
+        ])
+        run([
+            str(oadec_path),
+            "decode",
+            "--render", layout,
+            "--format", "wav",
+            "--output", str(wav_out),
+            str(raw_track),
+        ])
+        if wav_out.is_file() and wav_out.stat().st_size > 44:
+            return wav_out
+    except subprocess.CalledProcessError as e:
+        print(f"[warn] oadec failed, falling back: {(e.stderr or e.stdout)[:300]}")
+    finally:
+        raw_track.unlink(missing_ok=True)
     return None
 
 
@@ -363,21 +416,31 @@ def convert_file(
 
     with tempfile.TemporaryDirectory(prefix="myatmos_") as tmp:
         tmp_dir = Path(tmp)
+        oadec = find_oadec_decoder()
         cavern = find_cavern_decoder()
         decoder_used = "ffmpeg-fallback"
         stems = None
 
-        if codec_name == "eac3" and cavern is not None:
-            print(f"[info] Found Cavern at {cavern} -> decoding TRUE Dolby Digital Plus Atmos (5.1.2)!")
+        # Priority 1: Built-in blast1see/oadec (TRUE Dolby TrueHD Atmos & E-AC-3 JOC 3D objects!)
+        if codec_name in ("truehd", "eac3", "ac3") and oadec is not None:
+            print(f"[info] Using built-in oadec ({oadec}) -> decoding TRUE {codec_name.upper()} 3D Atmos objects (5.1.2)!")
+            wav_512 = decode_with_oadec(input_path, audio_idx, codec_name, tmp_dir, oadec, layout="5.1.2")
+            if wav_512 is not None:
+                stems = encode_stems_from_8ch_wav(wav_512, tmp_dir)
+                decoder_used = f"oadec-{codec_name}-atmos-5.1.2"
+
+        # Priority 2: Legacy Cavernize fallback
+        if stems is None and codec_name == "eac3" and cavern is not None:
+            print(f"[info] Fallback to Cavern at {cavern} -> decoding E-AC-3 JOC (5.1.2)!")
             wav_512 = decode_with_cavern(input_path, audio_idx, tmp_dir, cavern)
             if wav_512 is not None:
                 stems = encode_stems_from_8ch_wav(wav_512, tmp_dir)
                 decoder_used = "cavern-eac3-joc-5.1.2"
 
         if stems is None:
-            if codec_name == "eac3" and cavern is None:
+            if codec_name in ("eac3", "truehd") and oadec is None and cavern is None:
                 print(
-                    "[note] CavernizeGUI.exe not found in tools/cavernize/. "
+                    "[note] oadec.exe not found in tools/oadec/. "
                     "Using FFmpeg 5.1 + spatial height extraction fallback."
                 )
             stems = encode_stems_ffmpeg_fallback(input_path, audio_idx, channels, tmp_dir)
