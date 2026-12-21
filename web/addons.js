@@ -57,7 +57,9 @@
       return;
     }
 
-    grid.innerHTML = addons.map((a) => {
+    const sorted = [...addons].sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended));
+    grid.innerHTML = sorted.map((a) => {
+      const recTag = a.recommended ? `<span class="pill" style="background:rgba(255,185,0,0.16); color:#ffb900; border-color:rgba(255,185,0,0.4);">★ Polecane</span>` : "";
       const badge = a.busy
         ? `<span class="pill">Pobieranie...</span>`
         : (a.installed
@@ -84,7 +86,7 @@
           <div>
             <div class="addon-head">
               <div class="addon-title">${esc(a.name)}</div>
-              ${badge}
+              <div class="row" style="gap:4px;">${recTag}${badge}</div>
             </div>
             <div class="addon-desc" style="margin-top:6px;">${esc(a.desc)}</div>
             ${extraMsg}
