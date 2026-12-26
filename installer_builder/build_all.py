@@ -18,7 +18,7 @@ from pathlib import Path
 
 BUILDER_DIR = Path(__file__).resolve().parent
 ROOT = BUILDER_DIR.parent
-DESKTOP = Path(r"C:\Users\antek\Desktop")
+DESKTOP = Path.home() / "Desktop"
 GDRIVE_DIR = Path(r"H:\Mój dysk\MyAtmos")
 EXTERNAL_SDK_ROOT = Path.home() / ".myatmos-sdk"
 JDK17_DEFAULT = Path(r"C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot")
