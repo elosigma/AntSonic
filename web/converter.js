@@ -486,6 +486,38 @@
     `).join("");
   }
 
+  let monAdmLoadedFn = "";
+  let monAdmObjects = null;
+
+  function sampleAdmObjectsAt(data, tSec) {
+    if (!data || !Array.isArray(data.objects)) return [];
+    const out = [];
+    for (const obj of data.objects) {
+      const fr = obj.frames;
+      if (!fr || !fr.length) continue;
+      // Binary search for latest frame <= tSec
+      let lo = 0, hi = fr.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (fr[mid][0] <= tSec) lo = mid;
+        else hi = mid - 1;
+      }
+      const a = fr[lo];
+      const b = lo + 1 < fr.length ? fr[lo + 1] : a;
+      const dt = b[0] - a[0];
+      const alpha = dt > 0.001 && tSec >= a[0] && tSec <= b[0] ? (tSec - a[0]) / dt : 0;
+      out.push({
+        id: obj.id,
+        name: obj.name,
+        color: obj.color || "#ff9f43",
+        nx: a[1] + (b[1] - a[1]) * alpha,
+        nz: a[2] + (b[2] - a[2]) * alpha,
+        ny: a[3] + (b[3] - a[3]) * alpha,
+      });
+    }
+    return out;
+  }
+
   function drawMonitorRoomFrame() {
     requestAnimationFrame(drawMonitorRoomFrame);
     const page = $("v2PageMonitor");
@@ -499,6 +531,28 @@
       ? window.getAtmosLiveTelemetry()
       : { loaded: false, playing: false, title: "", levels: {} };
     const lv = tel.levels || {};
+
+    // Auto-fetch real 3D ADM objects timeline for the currently loaded movie (when converted with EBU ADM 3D)
+    const curFn = window._antsonicCurrentMovie || "";
+    if (curFn && curFn !== monAdmLoadedFn) {
+      monAdmLoadedFn = curFn;
+      monAdmObjects = null;
+      fetch(`/media/${encodeURIComponent(curFn)}/objects_3d.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (monAdmLoadedFn === curFn && d && Array.isArray(d.objects) && d.objects.length) {
+            monAdmObjects = d;
+          }
+        })
+        .catch(() => {});
+    } else if (!curFn && monAdmLoadedFn) {
+      monAdmLoadedFn = "";
+      monAdmObjects = null;
+    }
+
+    const vidEl = $("videoEl");
+    const curTime = vidEl ? Number(vidEl.currentTime || 0) : 0;
+    const activeAdmPts = monAdmObjects ? sampleAdmObjectsAt(monAdmObjects, curTime) : [];
 
     // Update 8 live VU bars
     CH_META.forEach((c) => {
@@ -542,7 +596,9 @@
 
     const badge = $("monLiveBadge");
     if (badge) {
-      if (tel.loaded && tel.playing) {
+      if (activeAdmPts.length > 0 && tel.loaded) {
+        badge.textContent = `Prawdziwe obiekty 3D (ADM: ${activeAdmPts.length}) • ${tel.title || "Atmos"}`;
+      } else if (tel.loaded && tel.playing) {
         badge.textContent = `Na żywo: ${tel.title || "Film 5.1.2"}`;
       } else if (hasSignal) {
         badge.textContent = "Aktywny sygnał 5.1.2";
@@ -590,37 +646,60 @@
         ctx.fillText(s.label, px - 10, pz + 18);
       });
 
-      if (bedTrail.length > 1) {
-        ctx.beginPath();
-        bedTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), rz(pt.z)) : ctx.lineTo(rx(pt.x), rz(pt.z))));
-        ctx.strokeStyle = "rgba(96, 205, 255, 0.55)";
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-      }
-      if (topTrail.length > 1) {
-        ctx.beginPath();
-        topTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), rz(pt.z)) : ctx.lineTo(rx(pt.x), rz(pt.z))));
-        ctx.strokeStyle = "rgba(217, 158, 240, 0.72)";
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-      }
-      if (bedSum > 0.025) {
-        ctx.beginPath();
-        ctx.arc(rx(smoothBed.x), rz(smoothBed.z), 8 + Math.min(9, bedSum * 6), 0, Math.PI * 2);
-        ctx.fillStyle = "#60cdff";
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      }
-      if (topSum > 0.025) {
-        ctx.beginPath();
-        ctx.arc(rx(smoothTop.x), rz(smoothTop.z), 7 + Math.min(10, topSum * 10), 0, Math.PI * 2);
-        ctx.fillStyle = "#e9c2e6";
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
+      if (activeAdmPts.length > 0) {
+        activeAdmPts.forEach((o, idx) => {
+          const ox = rx(o.nx), oz = rz(o.nz);
+          const rad = 6.5 + o.ny * 4.5;
+          ctx.beginPath();
+          ctx.arc(ox, oz, rad + 4, 0, Math.PI * 2);
+          ctx.fillStyle = o.color + "33";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ox, oz, rad, 0, Math.PI * 2);
+          ctx.fillStyle = o.color;
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.fillStyle = "#07131a";
+          ctx.font = "700 8.5px 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`O${idx + 1}`, ox, oz + 3);
+        });
+        ctx.textAlign = "left";
+      } else {
+        if (bedTrail.length > 1) {
+          ctx.beginPath();
+          bedTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), rz(pt.z)) : ctx.lineTo(rx(pt.x), rz(pt.z))));
+          ctx.strokeStyle = "rgba(96, 205, 255, 0.55)";
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        if (topTrail.length > 1) {
+          ctx.beginPath();
+          topTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), rz(pt.z)) : ctx.lineTo(rx(pt.x), rz(pt.z))));
+          ctx.strokeStyle = "rgba(217, 158, 240, 0.72)";
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        if (bedSum > 0.025) {
+          ctx.beginPath();
+          ctx.arc(rx(smoothBed.x), rz(smoothBed.z), 8 + Math.min(9, bedSum * 6), 0, Math.PI * 2);
+          ctx.fillStyle = "#60cdff";
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        if (topSum > 0.025) {
+          ctx.beginPath();
+          ctx.arc(rx(smoothTop.x), rz(smoothTop.z), 7 + Math.min(10, topSum * 10), 0, Math.PI * 2);
+          ctx.fillStyle = "#e9c2e6";
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
       }
     }
 
@@ -657,37 +736,60 @@
         ctx.fillText(s.label, px - 10, py + 16);
       });
 
-      if (bedTrail.length > 1) {
-        ctx.beginPath();
-        bedTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), ry(pt.y)) : ctx.lineTo(rx(pt.x), ry(pt.y))));
-        ctx.strokeStyle = "rgba(96, 205, 255, 0.55)";
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-      }
-      if (topTrail.length > 1) {
-        ctx.beginPath();
-        topTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), ry(pt.y)) : ctx.lineTo(rx(pt.x), ry(pt.y))));
-        ctx.strokeStyle = "rgba(217, 158, 240, 0.75)";
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-      }
-      if (bedSum > 0.025) {
-        ctx.beginPath();
-        ctx.arc(rx(smoothBed.x), ry(smoothBed.y), 8 + Math.min(9, bedSum * 6), 0, Math.PI * 2);
-        ctx.fillStyle = "#60cdff";
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      }
-      if (topSum > 0.025) {
-        ctx.beginPath();
-        ctx.arc(rx(smoothTop.x), ry(smoothTop.y), 7 + Math.min(10, topSum * 10), 0, Math.PI * 2);
-        ctx.fillStyle = "#e9c2e6";
-        ctx.fill();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
+      if (activeAdmPts.length > 0) {
+        activeAdmPts.forEach((o, idx) => {
+          const ox = rx(o.nx), oy = ry(0.12 + o.ny * 0.82);
+          const rad = 6.5 + o.ny * 4.0;
+          ctx.beginPath();
+          ctx.arc(ox, oy, rad + 4, 0, Math.PI * 2);
+          ctx.fillStyle = o.color + "33";
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ox, oy, rad, 0, Math.PI * 2);
+          ctx.fillStyle = o.color;
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.fillStyle = "#07131a";
+          ctx.font = "700 8.5px 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`O${idx + 1}`, ox, oy + 3);
+        });
+        ctx.textAlign = "left";
+      } else {
+        if (bedTrail.length > 1) {
+          ctx.beginPath();
+          bedTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), ry(pt.y)) : ctx.lineTo(rx(pt.x), ry(pt.y))));
+          ctx.strokeStyle = "rgba(96, 205, 255, 0.55)";
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        if (topTrail.length > 1) {
+          ctx.beginPath();
+          topTrail.forEach((pt, i) => (i === 0 ? ctx.moveTo(rx(pt.x), ry(pt.y)) : ctx.lineTo(rx(pt.x), ry(pt.y))));
+          ctx.strokeStyle = "rgba(217, 158, 240, 0.75)";
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+        if (bedSum > 0.025) {
+          ctx.beginPath();
+          ctx.arc(rx(smoothBed.x), ry(smoothBed.y), 8 + Math.min(9, bedSum * 6), 0, Math.PI * 2);
+          ctx.fillStyle = "#60cdff";
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        if (topSum > 0.025) {
+          ctx.beginPath();
+          ctx.arc(rx(smoothTop.x), ry(smoothTop.y), 7 + Math.min(10, topSum * 10), 0, Math.PI * 2);
+          ctx.fillStyle = "#e9c2e6";
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
       }
     }
   }

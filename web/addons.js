@@ -49,6 +49,14 @@
     if (eqSel && map.autoeq) {
       eqSel.style.display = isActive(map.autoeq) ? "" : "none";
     }
+
+    // Automatically reflect active EBU ADM 3D engine in Converter badge
+    const cvPill = $("cvDecoderPill");
+    if (cvPill && map.ebu_adm) {
+      cvPill.textContent = isActive(map.ebu_adm)
+        ? "oadec + EBU ADM 3D (Aktywny)"
+        : "oadec 5.1.2 / FFmpeg";
+    }
   }
 
   function renderAddonsStore(addons) {

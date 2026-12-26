@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import wave
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -102,6 +103,163 @@ def find_ebu_adm_renderer() -> tuple[Path | None, Path | None]:
     return None, None
 
 
+_ADM_OBJ_COLORS = [
+    "#ff9f43", "#feca57", "#ff6b6b", "#48dbfb", "#1dd1a1",
+    "#f368e0", "#c586c0", "#54a0ff", "#00d2d3", "#ff9ff3", "#a29bfe",
+]
+
+
+def _parse_adm_time(ts: str) -> float:
+    """Parse ADM timestamp 'HH:MM:SS.sssss' (or 'HH:MM:SS.sssssS48000') into seconds."""
+    if not ts:
+        return 0.0
+    s = ts.split("S", 1)[0].strip()
+    parts = s.split(":")
+    try:
+        if len(parts) == 3:
+            return int(parts[0]) * 3600.0 + int(parts[1]) * 60.0 + float(parts[2])
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def _read_bw64_axml(wav_path: Path) -> bytes | None:
+    """Read the `axml` XML chunk from a standard RIFF or BW64/RF64 ADM WAV file."""
+    try:
+        with wav_path.open("rb") as f:
+            hdr = f.read(12)
+            if len(hdr) < 12 or hdr[:4] not in (b"RIFF", b"RF64", b"BW64"):
+                return None
+            file_size = wav_path.stat().st_size
+            ds64_sizes: dict[bytes, int] = {}
+            data_size_64 = 0
+            pos = 12
+            while pos + 8 <= file_size:
+                f.seek(pos)
+                ch_hdr = f.read(8)
+                if len(ch_hdr) < 8:
+                    break
+                cid = ch_hdr[:4]
+                csize = struct.unpack("<I", ch_hdr[4:8])[0]
+                if cid == b"ds64" and csize >= 28:
+                    ds_body = f.read(min(csize, 4096))
+                    if len(ds_body) >= 28:
+                        _, data_size_64, _, tbl_cnt = struct.unpack("<QQQI", ds_body[:28])
+                        off = 28
+                        for _ in range(tbl_cnt):
+                            if off + 12 <= len(ds_body):
+                                tid = ds_body[off:off + 4]
+                                tsz = struct.unpack("<Q", ds_body[off + 4:off + 12])[0]
+                                ds64_sizes[tid] = tsz
+                                off += 12
+                if csize == 0xFFFFFFFF:
+                    if cid == b"data" and data_size_64 > 0:
+                        csize = data_size_64
+                    elif cid in ds64_sizes:
+                        csize = ds64_sizes[cid]
+                if cid == b"axml":
+                    if 0 < csize <= 64 * 1024 * 1024:
+                        return f.read(csize)
+                    return None
+                step = csize + (csize & 1)
+                if step <= 0:
+                    break
+                pos += 8 + step
+    except Exception:
+        return None
+    return None
+
+
+def extract_adm_objects_timeline(adm_wav: Path, out_json: Path) -> Path | None:
+    """
+    Extract real 3D Atmos object trajectories (t, x, z, y) from an ADM BWF file's `axml` chunk
+    into a compact JSON timeline for live visualization in AntSonic's 3D Sound Monitor.
+    """
+    axml_bytes = _read_bw64_axml(adm_wav)
+    if not axml_bytes:
+        return None
+    try:
+        root = ET.fromstring(axml_bytes.rstrip(b"\x00"))
+    except Exception as e:
+        print(f"[warn] Could not parse ADM axml: {e}")
+        return None
+
+    objects_out = []
+    for elem in root.iter():
+        tag = elem.tag.split("}", 1)[-1]
+        if tag != "audioChannelFormat":
+            continue
+        type_lbl = elem.attrib.get("typeLabel", "")
+        type_def = elem.attrib.get("typeDefinition", "").lower()
+        if type_lbl != "0003" and "object" not in type_def:
+            continue
+
+        obj_id = elem.attrib.get("audioChannelFormatID", f"OBJ_{len(objects_out)+1}")
+        obj_name = elem.attrib.get("audioChannelFormatName") or f"Obj {len(objects_out)+1}"
+        frames: list[list[float]] = []
+        last_pt = None
+
+        for blk in elem:
+            if blk.tag.split("}", 1)[-1] != "audioBlockFormat":
+                continue
+            t = _parse_adm_time(blk.attrib.get("rtime", "0"))
+            coords: dict[str, float] = {}
+            for child in blk:
+                ctag = child.tag.split("}", 1)[-1]
+                if ctag == "position" and child.text:
+                    cname = child.attrib.get("coordinate", "").lower()
+                    try:
+                        coords[cname] = float(child.text.strip())
+                    except ValueError:
+                        pass
+            if "x" in coords or "y" in coords or "z" in coords:
+                nx = max(-1.0, min(1.0, coords.get("x", 0.0)))
+                # ADM Y: +1 = front, -1 = back -> our top-view nz: -1 = front, +1 = back
+                nz = max(-1.0, min(1.0, -coords.get("y", 0.0)))
+                ny = max(0.0, min(1.0, coords.get("z", 0.0)))
+            elif "azimuth" in coords or "elevation" in coords:
+                az = math.radians(coords.get("azimuth", 0.0))
+                el = math.radians(coords.get("elevation", 0.0))
+                dist = max(0.0, min(1.0, coords.get("distance", 1.0)))
+                # ADM azimuth: +left, -right
+                nx = max(-1.0, min(1.0, -math.sin(az) * math.cos(el) * dist))
+                nz = max(-1.0, min(1.0, -math.cos(az) * math.cos(el) * dist))
+                ny = max(0.0, min(1.0, math.sin(el) * dist))
+            else:
+                continue
+
+            pt = [round(t, 2), round(nx, 3), round(nz, 3), round(ny, 3)]
+            if last_pt is None or (t - last_pt[0] >= 0.25) or (
+                abs(nx - last_pt[1]) + abs(nz - last_pt[2]) + abs(ny - last_pt[3]) >= 0.04
+            ):
+                frames.append(pt)
+                last_pt = pt
+
+        if frames:
+            # Cap extremely dense object streams evenly to keep JSON super lightweight
+            if len(frames) > 2000:
+                stride = max(1, len(frames) // 2000)
+                frames = frames[::stride]
+            objects_out.append({
+                "id": obj_id,
+                "name": obj_name[:20],
+                "color": _ADM_OBJ_COLORS[len(objects_out) % len(_ADM_OBJ_COLORS)],
+                "frames": frames,
+            })
+
+    if not objects_out:
+        return None
+
+    payload = {
+        "format": "adm-3d-objects",
+        "count": len(objects_out),
+        "objects": objects_out,
+    }
+    out_json.write_text(json.dumps(payload, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    print(f"[info] Extracted {len(objects_out)} real 3D ADM Atmos objects -> {out_json.name}")
+    return out_json
+
+
 def decode_with_oadec_ebu_adm(
     input_path: Path,
     audio_idx: int,
@@ -110,11 +268,12 @@ def decode_with_oadec_ebu_adm(
     oadec_path: Path,
     ear_exe: Path,
     addons_py_dir: Path | None,
-) -> Path | None:
+) -> tuple[Path | None, Path | None]:
     """
     Two-stage reference 3D Atmos pipeline when EBU ADM 3D add-on is active:
       1. blast1see/oadec extracts true 3D objects to ADM BWF (.wav with axml/chna)
-      2. EBU ADM Renderer (ITU-R BS.2127, system 2+5+0 = 5.1.2) renders objects to 8ch WAV
+      2. Extracts real 3D object trajectories (objects_3d.json) for live 3D Sound Monitor
+      3. EBU ADM Renderer (ITU-R BS.2127, system 2+5+0 = 5.1.2) renders objects to 8ch WAV
          (exact order: FL, FR, C, LFE, SL, SR, TopL, TopR).
     """
     ext = "thd" if codec_name == "truehd" else "ec3"
@@ -122,6 +281,7 @@ def decode_with_oadec_ebu_adm(
     adm_base = tmp_dir / "oadec_adm_objects"
     adm_wav = tmp_dir / "oadec_adm_objects.wav"
     wav_out = tmp_dir / "ebu_adm_rendered_512.wav"
+    obj_json_out: Path | None = None
     try:
         run([
             "ffmpeg", "-y", "-i", str(input_path),
@@ -135,7 +295,10 @@ def decode_with_oadec_ebu_adm(
             str(raw_track),
         ])
         if not adm_wav.is_file() or adm_wav.stat().st_size <= 44:
-            return None
+            return None, None
+
+        # Extract real 3D ADM object coordinates before rendering / cleanup
+        obj_json_out = extract_adm_objects_timeline(adm_wav, tmp_dir / "objects_3d.json")
 
         env = os.environ.copy()
         if addons_py_dir is not None:
@@ -159,14 +322,14 @@ def decode_with_oadec_ebu_adm(
             creationflags=0x08000000 if os.name == "nt" else 0,
         )
         if proc.returncode == 0 and wav_out.is_file() and wav_out.stat().st_size > 44:
-            return wav_out
+            return wav_out, obj_json_out
         print(f"[warn] EBU ADM Renderer fallback ({proc.returncode}): {(proc.stderr or proc.stdout)[:260]}")
     except subprocess.CalledProcessError as e:
         print(f"[warn] oadec ADM export skipped (stream may be channel-based without 3D objects): {(e.stderr or e.stdout)[:220]}")
     finally:
         raw_track.unlink(missing_ok=True)
         adm_wav.unlink(missing_ok=True)
-    return None
+    return None, obj_json_out
 
 
 def decode_with_oadec(
@@ -509,11 +672,12 @@ def convert_file(
         cavern = find_cavern_decoder()
         decoder_used = "ffmpeg-fallback"
         stems = None
+        objects_json_path: Path | None = None
 
         # Priority 0: oadec (ADM BWF objects) -> EBU ADM Renderer (ITU-R BS.2127 2+5+0) when EBU ADM 3D add-on is enabled!
         if codec_name in ("truehd", "eac3") and oadec is not None and ear_exe is not None:
             print(f"[info] EBU ADM 3D active -> oadec ADM BWF -> ear-render (ITU-R BS.2127 2+5+0)...")
-            wav_512 = decode_with_oadec_ebu_adm(input_path, audio_idx, codec_name, tmp_dir, oadec, ear_exe, ear_py_dir)
+            wav_512, objects_json_path = decode_with_oadec_ebu_adm(input_path, audio_idx, codec_name, tmp_dir, oadec, ear_exe, ear_py_dir)
             if wav_512 is not None:
                 stems = encode_stems_from_8ch_wav(wav_512, tmp_dir)
                 decoder_used = f"oadec+ebu-adm-{codec_name}-5.1.2"
@@ -561,6 +725,8 @@ def convert_file(
             "layout": "5.1.2",
             "duration": round(duration, 3),
             "hasVideo": video_file is not None,
+            "has3dObjects": objects_json_path is not None and objects_json_path.is_file(),
+            "objectsFile": "objects_3d.json" if (objects_json_path is not None and objects_json_path.is_file()) else None,
             "videoMode": mode,
             "videoEncoder": video_encoder,
             "decoder": decoder_used,
@@ -586,6 +752,8 @@ def convert_file(
                     zf.write(video_file, "video.mp4")
                 for key, stem_path in stems.items():
                     zf.write(stem_path, manifest["stems"][key])
+                if objects_json_path is not None and objects_json_path.is_file():
+                    zf.write(objects_json_path, "objects_3d.json")
             os.replace(tmp_pkg, output_path)
         finally:
             tmp_pkg.unlink(missing_ok=True)
