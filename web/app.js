@@ -1589,11 +1589,24 @@ els.pickPcMovieBtn.addEventListener("click", async () => {
       if (!picked || !picked.ok || !picked.path) {
         throw new Error((picked && picked.error) || "Nie udało się otworzyć okna wyboru pliku.");
       }
-      const res = await fetch("/api/convert-path", {
+      const postConvert = () => fetch("/api/convert-path", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path: picked.path, videoMode }),
       });
+      let res;
+      try {
+        res = await postConvert();
+      } catch (netErr) {
+        // Auto-restart local server if it was stopped, then retry once
+        if (typeof window.pywebview.api.ensure_server_running === "function") {
+          els.convertBanner.textContent = "Uruchamianie lokalnego serwera AntSonic...";
+          await window.pywebview.api.ensure_server_running();
+          res = await postConvert();
+        } else {
+          throw netErr;
+        }
+      }
       data = await res.json();
     } else {
       const res = await fetch("/api/pick-and-convert", {

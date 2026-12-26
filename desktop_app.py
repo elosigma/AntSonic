@@ -97,11 +97,42 @@ def get_browser_profile_dir() -> Path:
 class DesktopBridge:
     """Native WinForms bridge that docks a persistent WebView2 browser (Spotify / YouTube) inside the app window."""
 
-    def __init__(self):
+    def __init__(self, app_dir: Path | None = None):
         self._window = None
         self._embedded_wv = None
         self._current_url = ""
         self._last_bounds = None
+        self._app_dir = app_dir or find_app_dir()
+        self._extra_server_proc = None
+
+    def ensure_server_running(self) -> dict:
+        """Guarantee that server.py is listening on PORT (auto-restarts it if stopped)."""
+        if is_port_open(PORT):
+            return {"ok": True, "alreadyRunning": True}
+        try:
+            py_exe = find_python_exe(self._app_dir)
+            try:
+                log_f = open(get_log_path(), "ab")
+            except OSError:
+                log_f = subprocess.DEVNULL
+            clean_env = os.environ.copy()
+            for k in ("TCL_LIBRARY", "TK_LIBRARY", "TIX_LIBRARY", "PYTHONHOME", "_MEIPASS", "_MEIPASS2"):
+                clean_env.pop(k, None)
+            self._extra_server_proc = subprocess.Popen(
+                [py_exe, str(self._app_dir / "server.py")],
+                cwd=str(self._app_dir),
+                env=clean_env,
+                stdout=log_f,
+                stderr=log_f,
+                creationflags=CREATE_NO_WINDOW,
+            )
+            for _ in range(45):
+                if is_port_open(PORT):
+                    return {"ok": True, "restarted": True}
+                time.sleep(0.15)
+            return {"ok": False, "error": "Serwer lokalny nie zdążył się uruchomić."}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
 
     def attach(self, window):
         self._window = window
@@ -234,6 +265,7 @@ class DesktopBridge:
         if self._window is None:
             return {"ok": False, "error": "Okno aplikacji nie jest gotowe."}
         try:
+            self.ensure_server_running()
             file_types = (
                 "Filmy i audio (*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.thd;*.m4a;*.wav;*.flac)",
                 "Wszystkie pliki (*.*)",
@@ -295,7 +327,7 @@ def main():
             time.sleep(0.15)
 
     try:
-        bridge = DesktopBridge()
+        bridge = DesktopBridge(app_dir)
         win = webview.create_window(
             title="AntSonic 3D — 5.1.2 Spatial Studio",
             url=URL,
