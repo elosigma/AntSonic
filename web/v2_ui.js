@@ -88,6 +88,7 @@
       if (typeof window.initHeadphonesTab === "function") window.initHeadphonesTab();
     } else if (tabName === "convert") {
       if (typeof window.initConverterTab === "function") window.initConverterTab();
+      if (typeof fetchServerInfo === "function") fetchServerInfo();
     } else if (tabName === "monitor") {
       if (typeof window.ensureMonitorLiveRoom === "function") window.ensureMonitorLiveRoom();
     } else if (tabName === "dubbing") {

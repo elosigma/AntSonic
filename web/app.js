@@ -1515,10 +1515,19 @@ async function fetchServerInfo() {
     const res = await fetch("/api/info");
     if (!res.ok) return;
     const info = await res.json();
-    const decoderInfo = info.cavernReady
-      ? `Dekoder Atmos (${escapeHtml(info.cavernTool)}) aktywny`
-      : `Tryb FFmpeg 5.1 (brak Cavern)`;
-    els.convertBanner.innerHTML = `Adres sieci lokalnej Wi-Fi: <strong>${escapeHtml(info.lanUrl)}</strong> • ${decoderInfo}`;
+    const ebuLine = info.ebuAdmActive
+      ? `<strong style="color:#6ccb5f;">AKTYWNY</strong> (oadec ADM BWF → EBU ADM Renderer 2+5+0 + prawdziwe obiekty 3D w Podglądzie)`
+      : `<span style="color:var(--text-muted);">Wyłączony</span> (działa wbudowany <strong>oadec 5.1.2</strong>)`;
+    const cvPill = document.getElementById("cvDecoderPill");
+    if (cvPill) {
+      cvPill.textContent = info.ebuAdmActive ? "oadec + EBU ADM 3D (Aktywny)" : (info.cavernTool || "oadec 5.1.2 / FFmpeg");
+    }
+    els.convertBanner.innerHTML =
+      `<div style="display:flex; flex-direction:column; gap:3px; padding:8px 10px; background:var(--bg-input); border:1px solid var(--border); border-radius:5px;">` +
+      `<div><strong>Silnik Atmos:</strong> ${escapeHtml(info.cavernTool || "FFmpeg 5.1.2")}</div>` +
+      `<div><strong>EBU ADM 3D:</strong> ${ebuLine}</div>` +
+      `<div><strong>Obsługiwane formaty:</strong> TrueHD Atmos, E-AC-3 JOC, AC-3, DTS / DTS-HD, AAC, FLAC, Stereo (każdy MKV / MP4) • Wi-Fi: <code>${escapeHtml(info.lanUrl)}</code></div>` +
+      `</div>`;
   } catch (_) {}
 }
 
@@ -1528,8 +1537,10 @@ async function pollConvertStatus() {
     const res = await fetch("/api/convert-status");
     if (!res.ok) return;
     const st = await res.json();
+    const stPill = document.getElementById("cvStatusPill");
     if (st.busy) {
       els.pickPcMovieBtn.disabled = true;
+      if (stPill) stPill.textContent = "Konwertowanie...";
       els.convertBanner.textContent = `Przetwarzanie: ${st.filename} — ${st.stage}`;
     } else {
       els.pickPcMovieBtn.disabled = false;
@@ -1538,8 +1549,10 @@ async function pollConvertStatus() {
         convertPollTimer = null;
       }
       if (st.error) {
+        if (stPill) stPill.textContent = "Błąd";
         els.convertBanner.textContent = `Błąd: ${st.error}`;
       } else if (st.lastOutput) {
+        if (stPill) stPill.textContent = "Gotowe";
         els.convertBanner.textContent = st.stage || `Gotowe: ${st.lastOutput}`;
         await refreshLibrary();
         if (st.channelActivity && typeof window.applyConverter8ChAnalysis === "function") {
@@ -1554,30 +1567,68 @@ async function pollConvertStatus() {
 }
 
 els.pickPcMovieBtn.addEventListener("click", async () => {
+  const stPill = document.getElementById("cvStatusPill");
+  const prevText = els.pickPcMovieBtn.textContent;
   try {
     const videoMode = els.pcVideoModeSelect ? els.pcVideoModeSelect.value : "copy";
-    els.convertBanner.textContent = "Wybierz plik filmu w oknie systemowym na komputerze...";
-    const res = await fetch("/api/pick-and-convert", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ videoMode }),
-    });
-    const data = await res.json();
+    els.pickPcMovieBtn.disabled = true;
+    els.pickPcMovieBtn.textContent = "Wybieranie pliku...";
+    if (stPill) stPill.textContent = "Wybieranie pliku...";
+    els.convertBanner.textContent = "Otwieranie okna wyboru pliku na komputerze...";
+
+    let data = null;
+    if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.pick_movie_file === "function") {
+      const picked = await window.pywebview.api.pick_movie_file();
+      if (picked && picked.cancelled) {
+        els.pickPcMovieBtn.disabled = false;
+        els.pickPcMovieBtn.textContent = prevText;
+        if (stPill) stPill.textContent = "Gotowy";
+        fetchServerInfo();
+        return;
+      }
+      if (!picked || !picked.ok || !picked.path) {
+        throw new Error((picked && picked.error) || "Nie udało się otworzyć okna wyboru pliku.");
+      }
+      const res = await fetch("/api/convert-path", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: picked.path, videoMode }),
+      });
+      data = await res.json();
+    } else {
+      const res = await fetch("/api/pick-and-convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ videoMode }),
+      });
+      data = await res.json();
+    }
+
     if (data.cancelled) {
+      els.pickPcMovieBtn.disabled = false;
+      els.pickPcMovieBtn.textContent = prevText;
+      if (stPill) stPill.textContent = "Gotowy";
       fetchServerInfo();
       return;
     }
     if (!data.ok) {
+      els.pickPcMovieBtn.disabled = false;
+      els.pickPcMovieBtn.textContent = prevText;
+      if (stPill) stPill.textContent = "Błąd";
       els.convertBanner.textContent = data.error || "Nie udało się uruchomić konwersji.";
       return;
     }
-    els.pickPcMovieBtn.disabled = true;
+    els.pickPcMovieBtn.textContent = prevText;
+    if (stPill) stPill.textContent = "Konwertowanie...";
     els.convertBanner.textContent = `Przetwarzanie: ${data.filename} (tryb wideo: ${data.videoMode})...`;
     if (!convertPollTimer) {
       convertPollTimer = setInterval(pollConvertStatus, 1500);
     }
-  } catch (_) {
-    els.convertBanner.textContent = "Wybieranie pliku z dysku wymaga uruchomionego serwera lokalnego PC.";
+  } catch (err) {
+    els.pickPcMovieBtn.disabled = false;
+    els.pickPcMovieBtn.textContent = prevText;
+    if (stPill) stPill.textContent = "Błąd";
+    els.convertBanner.textContent = `Błąd wybierania pliku: ${err.message || "Upewnij się, że serwer PC działa."}`;
   }
 });
 

@@ -229,6 +229,27 @@ class DesktopBridge:
             return {"ok": False, "error": str(e)}
 
 
+    def pick_movie_file(self) -> dict:
+        """Open a native Windows file picker attached directly to the main AntSonic window (always on top)."""
+        if self._window is None:
+            return {"ok": False, "error": "Okno aplikacji nie jest gotowe."}
+        try:
+            file_types = (
+                "Filmy i audio (*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.thd;*.m4a;*.wav;*.flac)",
+                "Wszystkie pliki (*.*)",
+            )
+            res = self._window.create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=file_types,
+            )
+            if not res:
+                return {"ok": False, "cancelled": True}
+            chosen = res[0] if isinstance(res, (list, tuple)) else str(res)
+            return {"ok": True, "path": str(chosen)}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def dispose(self):
         def _do():
             if self._embedded_wv is not None:

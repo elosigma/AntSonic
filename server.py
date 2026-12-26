@@ -681,11 +681,12 @@ def pick_movie_dialog() -> str:
         ps = (
             "Add-Type -AssemblyName System.Windows.Forms; "
             "$f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $f.StartPosition = 'CenterScreen'; "
+            "$f.ShowInTaskbar = $false; $f.Opacity = 0; $f.Show(); $f.Activate(); "
             "$d = New-Object System.Windows.Forms.OpenFileDialog; "
             "$d.Title = 'Wybierz film (MKV / MP4 / Dolby Atmos)'; "
-            "$d.Filter = 'Filmy i audio|*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.m4a;*.wav;*.flac|Wszystkie pliki|*.*'; "
+            "$d.Filter = 'Filmy i audio|*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.thd;*.m4a;*.wav;*.flac|Wszystkie pliki|*.*'; "
             "if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.FileName) }; "
-            "$f.Dispose()"
+            "$f.Close(); $f.Dispose()"
         )
         res = subprocess.run(
             ["powershell", "-NoProfile", "-STA", "-Command", ps],
@@ -1341,6 +1342,27 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
             t.start()
             return self.send_json({"ok": True, "filename": in_path.name, "videoMode": video_mode})
 
+        if path == "/api/convert-path":
+            if not self.is_localhost_client():
+                return self.send_json({"ok": False, "error": "Konwersja lokalna jest dozwolona tylko z localhost."}, HTTPStatus.FORBIDDEN)
+            try:
+                body = self.read_json_body()
+            except Exception as e:
+                return self.send_json({"ok": False, "error": str(e)}, HTTPStatus.BAD_REQUEST)
+            chosen = str(body.get("path") or "").strip()
+            video_mode = converter.normalize_video_mode(body.get("videoMode", "copy"))
+            with CONVERT_LOCK:
+                if CONVERT_STATE["busy"]:
+                    return self.send_json({"ok": False, "error": "Konwersja lub kompresja już trwa!"}, HTTPStatus.CONFLICT)
+            if not chosen:
+                return self.send_json({"ok": False, "cancelled": True})
+            in_path = Path(chosen)
+            if not in_path.is_file():
+                return self.send_json({"ok": False, "error": f"Nie znaleziono pliku: {chosen}"}, HTTPStatus.BAD_REQUEST)
+            t = threading.Thread(target=run_conversion_job, args=(in_path, video_mode), daemon=True)
+            t.start()
+            return self.send_json({"ok": True, "filename": in_path.name, "videoMode": video_mode})
+
         if path == "/api/library/compress":
             if not self.is_localhost_client():
                 return self.send_json({"ok": False, "error": "Kompresja biblioteki PC jest dozwolona tylko lokalnie."}, HTTPStatus.FORBIDDEN)
@@ -1734,13 +1756,19 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
             port = self.server.server_address[1]
             ip = get_lan_ip()
             oadec = converter.find_oadec_decoder()
+            ear_exe, _ = converter.find_ebu_adm_renderer()
             cavern = converter.find_cavern_decoder()
-            tool_name = "oadec (TrueHD+EAC3 Atmos)" if oadec else (cavern.name if cavern else None)
+            ebu_active = ear_exe is not None
+            tool_name = (
+                "oadec + EBU ADM 3D (ITU-R BS.2127)" if (oadec and ebu_active)
+                else ("oadec 5.1.2 (TrueHD + E-AC-3 Atmos)" if oadec else (cavern.name if cavern else "FFmpeg 5.1.2"))
+            )
             return self.send_json({
                 "lanUrl": f"http://{ip}:{port}",
                 "remoteUrl": f"http://{ip}:{port}/remote",
                 "port": port,
                 "oadecReady": oadec is not None,
+                "ebuAdmActive": ebu_active,
                 "cavernReady": (oadec is not None) or (cavern is not None),
                 "cavernTool": tool_name,
                 "videoModes": converter.VIDEO_MODES,
