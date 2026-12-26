@@ -213,14 +213,26 @@ class LiveCapture512Engine:
         buf = np.empty((0, in_ch), dtype=np.float32)
 
         try:
-            stream = pa.open(
-                format=pyaudio.paFloat32,
-                channels=in_ch,
-                rate=in_sr,
-                input=True,
-                input_device_index=dev_idx,
-                frames_per_buffer=frames_per_read,
-            )
+            use_int16 = False
+            try:
+                stream = pa.open(
+                    format=pyaudio.paFloat32,
+                    channels=in_ch,
+                    rate=in_sr,
+                    input=True,
+                    input_device_index=dev_idx,
+                    frames_per_buffer=frames_per_read,
+                )
+            except Exception:
+                use_int16 = True
+                stream = pa.open(
+                    format=pyaudio.paInt16,
+                    channels=in_ch,
+                    rate=in_sr,
+                    input=True,
+                    input_device_index=dev_idx,
+                    frames_per_buffer=frames_per_read,
+                )
 
             while not self.stop_event.is_set():
                 try:
@@ -229,7 +241,10 @@ class LiveCapture512Engine:
                     self.status_text = f"Błąd odczytu loopback: {e}"
                     break
 
-                chunk = np.frombuffer(raw, dtype=np.float32).reshape(-1, in_ch)
+                if use_int16:
+                    chunk = (np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0).reshape(-1, in_ch)
+                else:
+                    chunk = np.frombuffer(raw, dtype=np.float32).reshape(-1, in_ch)
                 if in_sr != TARGET_FS:
                     # Linear resample to 48 kHz
                     n_out = int(round(len(chunk) * TARGET_FS / in_sr))
@@ -266,6 +281,8 @@ class LiveCapture512Engine:
                                     self.cinema.height_queue.put_nowait(seg)
                                 except queue.Full:
                                     pass
+        except Exception as e:
+            self.status_text = f"Błąd przechwytywania loopback: {e}"
         finally:
             if stream:
                 try:

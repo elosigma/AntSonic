@@ -325,7 +325,10 @@ def decode_with_oadec_ebu_adm(
             return wav_out, obj_json_out
         print(f"[warn] EBU ADM Renderer fallback ({proc.returncode}): {(proc.stderr or proc.stdout)[:260]}")
     except subprocess.CalledProcessError as e:
-        print(f"[warn] oadec ADM export skipped (stream may be channel-based without 3D objects): {(e.stderr or e.stdout)[:220]}")
+        msg = (e.stderr or e.stdout or "")
+        print(f"[warn] oadec ADM export skipped (stream may be channel-based without 3D objects): {msg[:220]}")
+        if "no joc payload" in msg.lower() or "carries none" in msg.lower():
+            return None, Path("__NO_OBJECTS__")
     finally:
         raw_track.unlink(missing_ok=True)
         adm_wav.unlink(missing_ok=True)
@@ -675,15 +678,21 @@ def convert_file(
         objects_json_path: Path | None = None
 
         # Priority 0: oadec (ADM BWF objects) -> EBU ADM Renderer (ITU-R BS.2127 2+5+0) when EBU ADM 3D add-on is enabled!
+        stream_has_no_objects = False
         if codec_name in ("truehd", "eac3") and oadec is not None and ear_exe is not None:
             print(f"[info] EBU ADM 3D active -> oadec ADM BWF -> ear-render (ITU-R BS.2127 2+5+0)...")
-            wav_512, objects_json_path = decode_with_oadec_ebu_adm(input_path, audio_idx, codec_name, tmp_dir, oadec, ear_exe, ear_py_dir)
+            wav_512, obj_res = decode_with_oadec_ebu_adm(input_path, audio_idx, codec_name, tmp_dir, oadec, ear_exe, ear_py_dir)
+            if obj_res == Path("__NO_OBJECTS__"):
+                stream_has_no_objects = True
+                objects_json_path = None
+            else:
+                objects_json_path = obj_res
             if wav_512 is not None:
                 stems = encode_stems_from_8ch_wav(wav_512, tmp_dir)
                 decoder_used = f"oadec+ebu-adm-{codec_name}-5.1.2"
 
         # Priority 1: Built-in blast1see/oadec (TRUE Dolby TrueHD Atmos & E-AC-3 JOC 3D objects!)
-        if stems is None and codec_name in ("truehd", "eac3", "ac3") and oadec is not None:
+        if stems is None and not stream_has_no_objects and codec_name in ("truehd", "eac3", "ac3") and oadec is not None:
             print(f"[info] Using built-in oadec ({oadec}) -> decoding TRUE {codec_name.upper()} 3D Atmos objects (5.1.2)!")
             wav_512 = decode_with_oadec(input_path, audio_idx, codec_name, tmp_dir, oadec, layout="5.1.2")
             if wav_512 is not None:

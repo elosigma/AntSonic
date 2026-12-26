@@ -270,8 +270,9 @@ class DesktopBridge:
                 "Filmy i audio (*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.thd;*.m4a;*.wav;*.flac)",
                 "Wszystkie pliki (*.*)",
             )
+            dialog_type = getattr(getattr(webview, "FileDialog", None), "OPEN", webview.OPEN_DIALOG)
             res = self._window.create_file_dialog(
-                webview.OPEN_DIALOG,
+                dialog_type,
                 allow_multiple=False,
                 file_types=file_types,
             )
@@ -295,6 +296,16 @@ class DesktopBridge:
             self._run_ui(_do)
         except Exception:
             pass
+        if self._extra_server_proc is not None and self._extra_server_proc.poll() is None:
+            try:
+                self._extra_server_proc.terminate()
+                self._extra_server_proc.wait(timeout=2.0)
+            except Exception:
+                try:
+                    self._extra_server_proc.kill()
+                except Exception:
+                    pass
+            self._extra_server_proc = None
 
 
 def main():
