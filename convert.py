@@ -395,14 +395,18 @@ def detect_streams(info: dict) -> tuple[dict | None, dict | None]:
                 video_stream = s
         elif s.get("codec_type") == "audio" and audio_stream is None:
             audio_stream = s
-    # Prefer E-AC-3 / TrueHD / multi-channel audio if multiple tracks exist
+    # Prefer Polish/English Atmos (TrueHD / E-AC-3) if multiple tracks exist
     audio_streams = [s for s in info.get("streams", []) if s.get("codec_type") == "audio"]
-    for s in audio_streams:
+    def _audio_score(s: dict) -> tuple[int, int, int]:
         codec = (s.get("codec_name") or "").lower()
         profile = (s.get("profile") or "").lower()
-        if "atmos" in profile or codec in ("eac3", "truehd"):
-            audio_stream = s
-            break
+        lang = ((s.get("tags") or {}).get("language") or "").lower()
+        is_atmos = 1 if ("atmos" in profile or codec in ("eac3", "truehd")) else 0
+        lang_pref = 2 if lang in ("pol", "pl") else (1 if lang in ("eng", "en", "") else 0)
+        ch = int(s.get("channels") or 0)
+        return (is_atmos, lang_pref, ch)
+    if audio_streams:
+        audio_stream = max(audio_streams, key=_audio_score)
     return video_stream, audio_stream
 
 
@@ -487,11 +491,13 @@ def encode_stems_ffmpeg_fallback(input_path: Path, audio_idx: int, channels: int
             "highpass=f=600,lowpass=f=12000,volume=0.75[height]"
         )
     else:
-        # Stereo source fallback
+        # Stereo source fallback: keep full-bandwidth Center (c0) and lowpass ONLY LFE (c1)!
         filter_complex = (
-            f"[0:{audio_idx}]asplit=4[s1][s2][s3][s4];"
+            f"[0:{audio_idx}]asplit=5[s1][s2c][s2l][s3][s4];"
             "[s1]pan=stereo|c0=c0|c1=c1[front];"
-            "[s2]pan=stereo|c0=0.5*c0+0.5*c1|c1=0.5*c0+0.5*c1,lowpass=f=180[clfe];"
+            "[s2c]pan=mono|c0=0.5*c0+0.5*c1[c_only];"
+            "[s2l]pan=mono|c0=0.5*c0+0.5*c1,lowpass=f=150[lfe_only];"
+            "[c_only][lfe_only]amerge=inputs=2[clfe];"
             "[s3]pan=stereo|c0=0.6*c0-0.4*c1|c1=0.6*c1-0.4*c0[surr];"
             "[s4]pan=stereo|c0=0.4*c0-0.3*c1|c1=0.4*c1-0.3*c0,highpass=f=800[height]"
         )

@@ -1338,6 +1338,10 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
             in_path = Path(chosen)
             if not in_path.is_file():
                 return self.send_json({"ok": False, "error": "Nie znaleziono wybranego pliku."}, HTTPStatus.BAD_REQUEST)
+            with CONVERT_LOCK:
+                if CONVERT_STATE["busy"]:
+                    return self.send_json({"ok": False, "error": "Konwersja lub kompresja już trwa!"}, HTTPStatus.CONFLICT)
+                CONVERT_STATE.update({"busy": True, "filename": in_path.name, "stage": "Uruchamianie konwersji...", "error": ""})
             t = threading.Thread(target=run_conversion_job, args=(in_path, video_mode), daemon=True)
             t.start()
             return self.send_json({"ok": True, "filename": in_path.name, "videoMode": video_mode})
@@ -1359,6 +1363,10 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
             in_path = Path(chosen)
             if not in_path.is_file():
                 return self.send_json({"ok": False, "error": f"Nie znaleziono pliku: {chosen}"}, HTTPStatus.BAD_REQUEST)
+            with CONVERT_LOCK:
+                if CONVERT_STATE["busy"]:
+                    return self.send_json({"ok": False, "error": "Konwersja lub kompresja już trwa!"}, HTTPStatus.CONFLICT)
+                CONVERT_STATE.update({"busy": True, "filename": in_path.name, "stage": "Uruchamianie konwersji...", "error": ""})
             t = threading.Thread(target=run_conversion_job, args=(in_path, video_mode), daemon=True)
             t.start()
             return self.send_json({"ok": True, "filename": in_path.name, "videoMode": video_mode})
@@ -1380,6 +1388,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
             with CONVERT_LOCK:
                 if CONVERT_STATE["busy"]:
                     return self.send_json({"ok": False, "error": "Inna operacja wideo już trwa!"}, HTTPStatus.CONFLICT)
+                CONVERT_STATE.update({"busy": True, "filename": zip_path.name, "stage": "Uruchamianie kompresji GPU...", "error": ""})
             t = threading.Thread(target=run_compress_existing_job, args=(zip_path, video_mode), daemon=True)
             t.start()
             return self.send_json({"ok": True, "filename": zip_path.name, "videoMode": video_mode})

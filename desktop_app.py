@@ -104,6 +104,7 @@ class DesktopBridge:
         self._last_bounds = None
         self._app_dir = app_dir or find_app_dir()
         self._extra_server_proc = None
+        self._extra_log_handle = None
 
     def ensure_server_running(self) -> dict:
         """Guarantee that server.py is listening on PORT (auto-restarts it if stopped)."""
@@ -112,8 +113,10 @@ class DesktopBridge:
         try:
             py_exe = find_python_exe(self._app_dir)
             try:
-                log_f = open(get_log_path(), "ab")
+                self._extra_log_handle = open(get_log_path(), "ab")
+                log_f = self._extra_log_handle
             except OSError:
+                self._extra_log_handle = None
                 log_f = subprocess.DEVNULL
             clean_env = os.environ.copy()
             for k in ("TCL_LIBRARY", "TK_LIBRARY", "TIX_LIBRARY", "PYTHONHOME", "_MEIPASS", "_MEIPASS2"):
@@ -306,6 +309,12 @@ class DesktopBridge:
                 except Exception:
                     pass
             self._extra_server_proc = None
+        if self._extra_log_handle is not None:
+            try:
+                self._extra_log_handle.close()
+            except Exception:
+                pass
+            self._extra_log_handle = None
 
 
 def main():

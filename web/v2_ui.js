@@ -352,6 +352,14 @@
 
   function openGdriveFolder() {
     const url = (document.getElementById("gdFolderUrlInput")?.value || localStorage.getItem("myatmos_gdrive_url") || DEFAULT_GDRIVE_URL).trim();
+    if (!url || !url.startsWith("http")) {
+      activateV2Tab("settings");
+      const cloudTab = document.querySelector('.settings-subtab[data-set-pane="cloud"]');
+      if (cloudTab) cloudTab.click();
+      const status = document.getElementById("gdStatusText");
+      if (status) status.textContent = "Najpierw wklej link do swojego folderu Dysk Google poniżej i kliknij Zapisz link.";
+      return;
+    }
     window.open(url, "_blank", "noopener");
   }
 
