@@ -7,6 +7,7 @@ and routes it in real time to:
   - Overhead 2.0 Stereo Amp (TopL + TopR with calibrated delay & gain)
 """
 
+import atexit
 import queue
 import threading
 import time
@@ -22,12 +23,40 @@ from kompresor_dolby_digital_51 import (
     DolbyDigital51Encoder,
 )
 
+# PortAudio (C library inside _portaudiowpatch.pyd) is NOT thread-safe for concurrent
+# Pa_Initialize() / Pa_Terminate() calls from multiple HTTP threads -> causes 0xc0000005 / 0xc0000374!
+# Keep ONE lazy singleton PyAudio instance protected by a lock for the lifetime of the process.
+_PA_LOCK = threading.RLock()
+_PA_SINGLETON: Optional[pyaudio.PyAudio] = None
+
+
+def _get_pa() -> pyaudio.PyAudio:
+    global _PA_SINGLETON
+    with _PA_LOCK:
+        if _PA_SINGLETON is None:
+            _PA_SINGLETON = pyaudio.PyAudio()
+        return _PA_SINGLETON
+
+
+def _shutdown_pa():
+    global _PA_SINGLETON
+    with _PA_LOCK:
+        if _PA_SINGLETON is not None:
+            try:
+                _PA_SINGLETON.terminate()
+            except Exception:
+                pass
+            _PA_SINGLETON = None
+
+
+atexit.register(_shutdown_pa)
+
 
 def list_loopback_devices() -> list[dict]:
     """Return all Windows WASAPI loopback devices (capturable playback endpoints)."""
-    p = pyaudio.PyAudio()
     items = []
-    try:
+    with _PA_LOCK:
+        p = _get_pa()
         for d in p.get_loopback_device_info_generator():
             items.append({
                 "index": int(d["index"]),
@@ -35,15 +64,13 @@ def list_loopback_devices() -> list[dict]:
                 "channels": int(d["maxInputChannels"]),
                 "sampleRate": int(d["defaultSampleRate"]),
             })
-    finally:
-        p.terminate()
     return items
 
 
 def get_default_loopback_index() -> Optional[int]:
     """Return the WASAPI loopback index corresponding to the default Windows speakers."""
-    p = pyaudio.PyAudio()
-    try:
+    with _PA_LOCK:
+        p = _get_pa()
         try:
             wasapi_info = p.get_host_api_info_by_type(pyaudio.paWASAPI)
             default_out = p.get_device_info_by_index(wasapi_info["defaultOutputDevice"])
@@ -55,8 +82,6 @@ def get_default_loopback_index() -> Optional[int]:
             pass
         for lb in p.get_loopback_device_info_generator():
             return int(lb["index"])
-    finally:
-        p.terminate()
     return None
 
 
@@ -178,11 +203,9 @@ class LiveCapture512Engine:
         self.cinema.stop_playback()
         self.cinema.ensure_streams_open()
 
-        p = pyaudio.PyAudio()
-        try:
+        with _PA_LOCK:
+            p = _get_pa()
             dev = p.get_device_info_by_index(int(loopback_device_index))
-        finally:
-            p.terminate()
 
         self.source_name = str(dev["name"])
         self.source_channels = int(dev["maxInputChannels"])
@@ -212,31 +235,32 @@ class LiveCapture512Engine:
         batch_samples_48k = AC3_FRAME_SAMPLES * 4
         frames_per_read = max(1024, int(batch_samples_48k * in_sr / TARGET_FS))
 
-        pa = pyaudio.PyAudio()
         stream = None
         buf = np.empty((0, in_ch), dtype=np.float32)
 
         try:
             use_int16 = False
-            try:
-                stream = pa.open(
-                    format=pyaudio.paFloat32,
-                    channels=in_ch,
-                    rate=in_sr,
-                    input=True,
-                    input_device_index=dev_idx,
-                    frames_per_buffer=frames_per_read,
-                )
-            except Exception:
-                use_int16 = True
-                stream = pa.open(
-                    format=pyaudio.paInt16,
-                    channels=in_ch,
-                    rate=in_sr,
-                    input=True,
-                    input_device_index=dev_idx,
-                    frames_per_buffer=frames_per_read,
-                )
+            with _PA_LOCK:
+                pa = _get_pa()
+                try:
+                    stream = pa.open(
+                        format=pyaudio.paFloat32,
+                        channels=in_ch,
+                        rate=in_sr,
+                        input=True,
+                        input_device_index=dev_idx,
+                        frames_per_buffer=frames_per_read,
+                    )
+                except Exception:
+                    use_int16 = True
+                    stream = pa.open(
+                        format=pyaudio.paInt16,
+                        channels=in_ch,
+                        rate=in_sr,
+                        input=True,
+                        input_device_index=dev_idx,
+                        frames_per_buffer=frames_per_read,
+                    )
 
             while not self.stop_event.is_set():
                 try:
@@ -289,10 +313,10 @@ class LiveCapture512Engine:
             self.status_text = f"Błąd przechwytywania loopback: {e}"
         finally:
             if stream:
-                try:
-                    stream.stop_stream()
-                    stream.close()
-                except Exception:
-                    pass
-            pa.terminate()
+                with _PA_LOCK:
+                    try:
+                        stream.stop_stream()
+                        stream.close()
+                    except Exception:
+                        pass
             self.running = False
