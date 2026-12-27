@@ -774,8 +774,17 @@ def convert_file(
     output_path: Path,
     reencode_video: bool = False,
     video_mode: str = "copy",
+    progress_cb=None,
 ) -> Path:
+    def _report(pct: int, msg: str):
+        if callable(progress_cb):
+            try:
+                progress_cb(max(0, min(100, int(pct))), str(msg))
+            except Exception:
+                pass
+
     mode = normalize_video_mode(video_mode, reencode_video=reencode_video)
+    _report(5, "Analiza pliku i ścieżek audio (FFprobe)...")
     info = probe_media(input_path)
     video_stream, audio_stream = detect_streams(info)
     if audio_stream is None:
@@ -802,6 +811,7 @@ def convert_file(
         # Priority 0: oadec (ADM BWF objects) -> EBU ADM Renderer (ITU-R BS.2127 2+5+0) when EBU ADM 3D add-on is enabled!
         stream_has_no_objects = False
         if codec_name in ("truehd", "eac3") and oadec is not None and ear_exe is not None:
+            _report(15, f"Dekodowanie obiektów 3D Atmos ({codec_name.upper()}) przez oadec + EBU ADM...")
             print(f"[info] EBU ADM 3D active -> oadec ADM BWF -> ear-render (ITU-R BS.2127 2+5+0)...")
             wav_512, obj_res = decode_with_oadec_ebu_adm(input_path, audio_idx, codec_name, tmp_dir, oadec, ear_exe, ear_py_dir)
             if obj_res == Path("__NO_OBJECTS__"):
@@ -815,6 +825,7 @@ def convert_file(
 
         # Priority 1: Built-in blast1see/oadec streaming pipe (TRUE Dolby TrueHD Atmos & E-AC-3 JOC, 0 GB temp WAV!)
         if stems is None and not stream_has_no_objects and codec_name in ("truehd", "eac3", "ac3") and oadec is not None:
+            _report(18, f"Dekodowanie Dolby Atmos 5.1.2 ({codec_name.upper()}) w locie (oadec → FFmpeg)...")
             print(f"[info] Using built-in oadec pipe ({oadec}) -> decoding TRUE {codec_name.upper()} 3D Atmos (5.1.2)...")
             stems = decode_and_encode_oadec_pipe(input_path, audio_idx, codec_name, tmp_dir, oadec, layout="5.1.2")
             if stems is not None:
@@ -834,6 +845,7 @@ def convert_file(
                 decoder_used = "cavern-eac3-joc-5.1.2"
 
         if stems is None:
+            _report(25, f"Kodowanie 8 kanałów 5.1.2 przez FFmpeg ({codec_name.upper()}, {channels}ch)...")
             if codec_name in ("eac3", "truehd") and oadec is None and cavern is None:
                 print(
                     "[note] oadec.exe not found in tools/oadec/. "
@@ -844,6 +856,8 @@ def convert_file(
         video_file = None
         video_encoder = "none"
         if video_stream is not None:
+            v_lbl = "Kopiowanie obrazu wideo 1:1 (bez rekompresji)..." if mode == "copy" else f"Kompresja wideo ({VIDEO_MODES.get(mode, {}).get('label', mode)})..."
+            _report(58, v_lbl)
             print(f"[info] Preparing video track #{video_stream['index']} ({video_stream.get('codec_name')}, mode={mode})...")
             video_file, video_encoder = prepare_video(
                 input_path,
@@ -878,6 +892,7 @@ def convert_file(
             },
         }
 
+        _report(84, "Pakowanie obrazu i 8 kanałów 5.1.2 do pliku .myatmos...")
         output_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_pkg = output_path.with_name(f".{output_path.name}.tmp")
         try:
@@ -1204,6 +1219,7 @@ def generate_demo_package(output_path: Path) -> Path:
             },
         }
 
+        _report(84, "Pakowanie obrazu i 8 kanałów 5.1.2 do pliku .myatmos...")
         output_path.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(output_path, "w", compression=zipfile.ZIP_STORED) as zf:
             zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))

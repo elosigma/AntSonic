@@ -469,6 +469,15 @@
               <button id="pickPcMovieBtn" class="primary">Wybierz film i konwertuj...</button>
             </div>
           </div>
+          <div id="convertProgressWrap" class="cv-progress-wrap" style="display:none;">
+            <div class="cv-progress-head">
+              <span id="convertProgressStage" class="cv-progress-stage">Przygotowywanie konwersji...</span>
+              <span id="convertProgressPct" class="cv-progress-pct">0%</span>
+            </div>
+            <div class="cv-progress-track">
+              <div id="convertProgressBar" class="cv-progress-fill" style="width:0%;"></div>
+            </div>
+          </div>
           <div id="convertBanner" class="hint" style="margin-top:0;"></div>
         </section>
 
@@ -572,14 +581,14 @@
       </div>
 
       <!-- ============================================================ -->
-      <!-- TAB 6: MIKSER 3D                                             -->
+      <!-- TAB 6: MIKSER 5.1.2                                          -->
       <!-- ============================================================ -->
       <div id="v2PageMixer" class="v2-tab-page">
         <div class="page-header">
           <div>
             <button type="button" class="win11-back-btn" data-hub-back="sound_hub">← Wróć do Dźwięk 3D</button>
-            <h1 class="page-title">Mikser Przestrzenny 3D</h1>
-            <p class="page-subtitle">Reguluj na żywo głośność kanałów 5.1.2 w filmie oraz testuj własne obiekty 3D w pokoju</p>
+            <h1 class="page-title">Mikser Kanałów 5.1.2</h1>
+            <p class="page-subtitle">Reguluj na żywo głośność każdego głośnika 5.1.2 osobno podczas oglądania filmu</p>
           </div>
           <div class="row" style="gap:8px;">
             <span class="pill" id="mxLiveMovieBadge">Brak aktywnego filmu</span>
@@ -590,72 +599,19 @@
 
         <section class="card">
           <div class="panel-header">
-            <div class="panel-title">Poziomy kanałów 5.1.2 na żywo</div>
+            <div class="panel-title">Poziomy poszczególnych kanałów 5.1.2 na żywo</div>
             <span class="hint" style="margin:0;">Działa od razu w trakcie oglądania filmu</span>
           </div>
-          <div class="mixer-room-dims" style="margin-top:0; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));">
-            <label><span>Front (FL/FR): <strong id="mxLiveFrontVal">100%</strong></span><input type="range" id="mxLiveFront" min="0" max="150" step="5" value="100" /></label>
-            <label><span>Dialogi (C): <strong id="mxLiveCenterVal">100%</strong></span><input type="range" id="mxLiveCenter" min="0" max="180" step="5" value="100" /></label>
-            <label><span>Surround (SL/SR): <strong id="mxLiveSurroundVal">100%</strong></span><input type="range" id="mxLiveSurround" min="0" max="180" step="5" value="100" /></label>
-            <label><span>Bas (LFE): <strong id="mxLiveLfeVal">100%</strong></span><input type="range" id="mxLiveLfe" min="0" max="180" step="5" value="100" /></label>
-            <label><span>Sufit (TopL/R): <strong id="mxLiveHeightVal">100%</strong></span><input type="range" id="mxLiveHeight" min="0" max="200" step="5" value="100" /></label>
+          <div class="mixer-room-dims" style="margin-top:4px; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px;">
+            <label><span>Przedni lewy (FL): <strong id="mxLiveFLVal">100%</strong></span><input type="range" id="mxLiveFL" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Przedni prawy (FR): <strong id="mxLiveFRVal">100%</strong></span><input type="range" id="mxLiveFR" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Centralny / Dialogi (C): <strong id="mxLiveCVal">100%</strong></span><input type="range" id="mxLiveC" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Subwoofer / Bas (LFE): <strong id="mxLiveLFEVal">100%</strong></span><input type="range" id="mxLiveLFE" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Tył lewy (SL): <strong id="mxLiveSLVal">100%</strong></span><input type="range" id="mxLiveSL" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Tył prawy (SR): <strong id="mxLiveSRVal">100%</strong></span><input type="range" id="mxLiveSR" min="0" max="180" step="5" value="100" /></label>
+            <label><span>Górny lewy (TopL): <strong id="mxLiveTopLVal">100%</strong></span><input type="range" id="mxLiveTopL" min="0" max="200" step="5" value="100" /></label>
+            <label><span>Górny prawy (TopR): <strong id="mxLiveTopRVal">100%</strong></span><input type="range" id="mxLiveTopR" min="0" max="200" step="5" value="100" /></label>
           </div>
-        </section>
-
-        <section class="card" id="mixerPanel" style="display:block;">
-          <div class="panel-header">
-            <div class="panel-title">Własne obiekty dźwiękowe 3D</div>
-            <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <label class="file-btn primary">
-                + Dodaj pliki audio
-                <input type="file" id="mixerFileInput" accept="audio/*" multiple />
-              </label>
-              <button id="mixerAddDemoBtn">Próbka testowa</button>
-              <button id="mixerPlayAllBtn">▶ Odtwórz</button>
-              <button id="mixerStopAllBtn">⏹ Stop</button>
-            </div>
-          </div>
-
-          <p class="hint" id="mixerStatus" style="margin-top:0;">Przeciągaj punkty źródeł w widoku z góry (X/Z) i z przodu (X/Y).</p>
-
-          <div class="mixer-room-dims">
-            <label><span>Szerokość (X): <strong id="mxRoomWVal">6.0 m</strong></span><input type="range" id="mxRoomW" min="2.5" max="12.0" step="0.1" value="6.0" /></label>
-            <label><span>Długość (Z): <strong id="mxRoomDVal">6.0 m</strong></span><input type="range" id="mxRoomD" min="2.5" max="12.0" step="0.1" value="6.0" /></label>
-            <label><span>Wysokość (Y): <strong id="mxRoomHVal">3.2 m</strong></span><input type="range" id="mxRoomH" min="2.0" max="6.0" step="0.1" value="3.2" /></label>
-          </div>
-
-          <div class="mixer-views">
-            <div class="mixer-view-box">
-              <div class="mixer-view-title">Widok z góry (X / Z)</div>
-              <canvas id="mixerTopCanvas" width="360" height="300"></canvas>
-            </div>
-            <div class="mixer-view-box">
-              <div class="mixer-view-title">Widok z przodu (X / Y)</div>
-              <canvas id="mixerFrontCanvas" width="360" height="300"></canvas>
-            </div>
-          </div>
-
-          <div id="mixerInspector" class="mixer-inspector" style="display:none;">
-            <div class="row" style="justify-content: space-between;">
-              <strong id="mxSelTitle">Obiekt</strong>
-              <div class="row" style="gap:6px;">
-                <button id="mxSelPlayBtn" class="primary">▶</button>
-                <button id="mxSelLoopBtn" class="active">Pętla: WŁ</button>
-                <button id="mxSelMuteBtn">Wycisz</button>
-                <button id="mxSelSoloBtn">Solo</button>
-                <button id="mxSelDeleteBtn">Usuń</button>
-              </div>
-            </div>
-            <div class="mixer-sliders-grid">
-              <label><span>Lewo / Prawo (X): <strong id="mxXVal">0.0 m</strong></span><input type="range" id="mxXSlider" min="-3" max="3" step="0.05" value="0" /></label>
-              <label><span>Góra / Dół (Y): <strong id="mxYVal">1.2 m</strong></span><input type="range" id="mxYSlider" min="0" max="3.2" step="0.05" value="1.2" /></label>
-              <label><span>Przód / Tył (Z): <strong id="mxZVal">-1.0 m</strong></span><input type="range" id="mxZSlider" min="-3" max="3" step="0.05" value="-1" /></label>
-              <label><span>Głośność: <strong id="mxVolVal">100%</strong></span><input type="range" id="mxVolSlider" min="0" max="150" step="1" value="100" /></label>
-              <label><span>Szerokość Stereo: <strong id="mxSpreadVal">0.6 m</strong></span><input type="range" id="mxSpreadSlider" min="0" max="2.5" step="0.05" value="0.6" /></label>
-            </div>
-          </div>
-
-          <div id="mixerTrackList" class="library-list"></div>
         </section>
       </div>
 

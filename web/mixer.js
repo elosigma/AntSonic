@@ -83,36 +83,39 @@
     });
   });
 
-  // Wire live .myatmos movie channel-group mix sliders inside Mikser 3D
+  // Wire live .myatmos movie per-channel 5.1.2 sliders inside Mikser Kanałów 5.1.2
   function wireLiveMovieSliders() {
     const map = [
-      ["mxLiveFront", "mxLiveFrontVal", "front"],
-      ["mxLiveCenter", "mxLiveCenterVal", "center"],
-      ["mxLiveSurround", "mxLiveSurroundVal", "surround"],
-      ["mxLiveLfe", "mxLiveLfeVal", "lfe"],
-      ["mxLiveHeight", "mxLiveHeightVal", "height"],
+      ["mxLiveFL", "mxLiveFLVal", "FL"],
+      ["mxLiveFR", "mxLiveFRVal", "FR"],
+      ["mxLiveC", "mxLiveCVal", "C"],
+      ["mxLiveLFE", "mxLiveLFEVal", "LFE"],
+      ["mxLiveSL", "mxLiveSLVal", "SL"],
+      ["mxLiveSR", "mxLiveSRVal", "SR"],
+      ["mxLiveTopL", "mxLiveTopLVal", "TopL"],
+      ["mxLiveTopR", "mxLiveTopRVal", "TopR"],
     ];
-    for (const [id, valId, grp] of map) {
+    for (const [id, valId, ch] of map) {
       const sl = document.getElementById(id);
       const lbl = document.getElementById(valId);
       if (!sl) continue;
       sl.addEventListener("input", () => {
         const pct = parseInt(sl.value, 10);
         if (lbl) lbl.textContent = `${pct}%`;
-        if (typeof window.setAtmosMixGroup === "function") {
-          window.setAtmosMixGroup(grp, pct / 100);
+        if (typeof window.setAtmosChannelGain === "function") {
+          window.setAtmosChannelGain(ch, pct / 100);
         }
       });
     }
     const resetBtn = document.getElementById("mxLiveResetBtn");
     if (resetBtn) {
       resetBtn.addEventListener("click", () => {
-        for (const [id, valId, grp] of map) {
+        for (const [id, valId, ch] of map) {
           const sl = document.getElementById(id);
           const lbl = document.getElementById(valId);
           if (sl) sl.value = "100";
           if (lbl) lbl.textContent = "100%";
-          if (typeof window.setAtmosMixGroup === "function") window.setAtmosMixGroup(grp, 1.0);
+          if (typeof window.setAtmosChannelGain === "function") window.setAtmosChannelGain(ch, 1.0);
         }
       });
     }
@@ -125,6 +128,32 @@
     }
   }
   wireLiveMovieSliders();
+
+  // Keep live movie title badge updated when viewing Mikser Kanałów 5.1.2
+  function syncMixerMovieBadge() {
+    const badge = document.getElementById("mxLiveMovieBadge");
+    if (!badge) return;
+    if (typeof window.getAtmosLiveTelemetry === "function") {
+      const tel = window.getAtmosLiveTelemetry();
+      if (tel && tel.loaded && tel.title) {
+        badge.textContent = tel.active ? `Odtwarzanie: ${tel.title}` : `Załadowany: ${tel.title}`;
+        return;
+      }
+    }
+    badge.textContent = "Brak aktywnego filmu";
+  }
+  document.querySelectorAll('[data-v2-tab="mixer"]').forEach((b) => {
+    b.addEventListener("click", () => setTimeout(syncMixerMovieBadge, 30));
+  });
+  setInterval(() => {
+    const page = document.getElementById("v2PageMixer");
+    if (page && page.classList.contains("active-page")) syncMixerMovieBadge();
+  }, 1500);
+
+  // 3D objects panel was removed — exit cleanly after wiring the 8 individual 5.1.2 channel sliders
+  if (!mEls.mixerPanel || !mEls.topCanvas || !mEls.frontCanvas) {
+    return;
+  }
 
   // ------------------------------------------------------------
   // 1. 3D Audio Node Graph per Object (True Stereo with Spread!)

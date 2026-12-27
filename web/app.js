@@ -76,6 +76,7 @@ const state = {
   gains: {},   // FL, FR, C, LFE, SL, SR, TopL, TopR -> GainNode
   analysers: {}, // FL, FR, C, LFE, SL, SR, TopL, TopR -> AnalyserNode (live 3D telemetry)
   mixGroups: { front: 1.0, center: 1.0, surround: 1.0, lfe: 1.0, height: 1.0 },
+  mixChannels: { FL: 1.0, FR: 1.0, C: 1.0, LFE: 1.0, SL: 1.0, SR: 1.0, TopL: 1.0, TopR: 1.0 },
   stereoMix: null,
   spatialBus: null,
   reverbConvolver: null,
@@ -407,23 +408,24 @@ function updateSpatialPositions() {
     }
   }
 
-  // Ground channels (muted when SOLO height is active) + Live 3D Mixer group multipliers
+  // Ground channels (muted when SOLO height is active) + Live 5.1.2 per-channel multipliers
   const mg = state.mixGroups || { front: 1, center: 1, surround: 1, lfe: 1, height: 1 };
+  const mc = state.mixChannels || { FL: 1, FR: 1, C: 1, LFE: 1, SL: 1, SR: 1, TopL: 1, TopR: 1 };
   const gGain = state.soloHeight ? 0.0 : 1.0;
-  if (state.gains.FL) state.gains.FL.gain.setTargetAtTime(gGain * mg.front, now, 0.03);
-  if (state.gains.FR) state.gains.FR.gain.setTargetAtTime(gGain * mg.front, now, 0.03);
-  if (state.gains.C) state.gains.C.gain.setTargetAtTime(gGain * mg.center, now, 0.03);
-  if (state.gains.SL) state.gains.SL.gain.setTargetAtTime(gGain * mg.surround, now, 0.03);
-  if (state.gains.SR) state.gains.SR.gain.setTargetAtTime(gGain * mg.surround, now, 0.03);
+  if (state.gains.FL) state.gains.FL.gain.setTargetAtTime(gGain * mg.front * (mc.FL ?? 1), now, 0.03);
+  if (state.gains.FR) state.gains.FR.gain.setTargetAtTime(gGain * mg.front * (mc.FR ?? 1), now, 0.03);
+  if (state.gains.C) state.gains.C.gain.setTargetAtTime(gGain * mg.center * (mc.C ?? 1), now, 0.03);
+  if (state.gains.SL) state.gains.SL.gain.setTargetAtTime(gGain * mg.surround * (mc.SL ?? 1), now, 0.03);
+  if (state.gains.SR) state.gains.SR.gain.setTargetAtTime(gGain * mg.surround * (mc.SR ?? 1), now, 0.03);
   if (state.gains.LFE) {
-    state.gains.LFE.gain.setTargetAtTime(state.soloHeight ? 0.0 : 1.15 * mg.lfe, now, 0.03);
+    state.gains.LFE.gain.setTargetAtTime(state.soloHeight ? 0.0 : 1.15 * mg.lfe * (mc.LFE ?? 1), now, 0.03);
   }
 
-  // Height channels gain (dB boost slider + Live 3D Mixer height slider)
+  // Height channels gain (dB boost slider + per-channel TopL / TopR sliders)
   const boostLin = Math.pow(10, state.heightBoostDb / 20);
   const hGain = (state.heightEnabled || state.soloHeight) ? boostLin * mg.height : 0.0;
-  if (state.gains.TopL) state.gains.TopL.gain.setTargetAtTime(hGain, now, 0.03);
-  if (state.gains.TopR) state.gains.TopR.gain.setTargetAtTime(hGain, now, 0.03);
+  if (state.gains.TopL) state.gains.TopL.gain.setTargetAtTime(hGain * (mc.TopL ?? 1), now, 0.03);
+  if (state.gains.TopR) state.gains.TopR.gain.setTargetAtTime(hGain * (mc.TopR ?? 1), now, 0.03);
 
   // Reverb toggle
   if (state.reverbGain) {
@@ -1538,6 +1540,23 @@ async function fetchServerInfo() {
   } catch (_) {}
 }
 
+function setConvertProgressUI(visible, pct, stageText) {
+  const wrap = document.getElementById("convertProgressWrap");
+  const bar = document.getElementById("convertProgressBar");
+  const pctEl = document.getElementById("convertProgressPct");
+  const stageEl = document.getElementById("convertProgressStage");
+  if (!wrap) return;
+  if (!visible) {
+    wrap.style.display = "none";
+    return;
+  }
+  const p = Math.max(0, Math.min(100, Math.round(Number(pct || 0))));
+  wrap.style.display = "block";
+  if (bar) bar.style.width = `${p}%`;
+  if (pctEl) pctEl.textContent = `${p}%`;
+  if (stageEl && stageText) stageEl.textContent = stageText;
+}
+
 let convertPollTimer = null;
 async function pollConvertStatus() {
   try {
@@ -1547,7 +1566,9 @@ async function pollConvertStatus() {
     const stPill = document.getElementById("cvStatusPill");
     if (st.busy) {
       els.pickPcMovieBtn.disabled = true;
-      if (stPill) stPill.textContent = "Konwertowanie...";
+      const pct = Number.isFinite(Number(st.progress)) ? Number(st.progress) : 15;
+      if (stPill) stPill.textContent = `Konwertowanie ${Math.round(pct)}%`;
+      setConvertProgressUI(true, pct, `${st.filename ? st.filename + " — " : ""}${st.stage || "Przetwarzanie..."}`);
       els.convertBanner.textContent = `Przetwarzanie: ${st.filename} — ${st.stage}`;
     } else {
       els.pickPcMovieBtn.disabled = false;
@@ -1557,9 +1578,11 @@ async function pollConvertStatus() {
       }
       if (st.error) {
         if (stPill) stPill.textContent = "Błąd";
+        setConvertProgressUI(false, 0, "");
         els.convertBanner.textContent = `Błąd: ${st.error}`;
       } else if (st.lastOutput) {
         if (stPill) stPill.textContent = "Gotowe";
+        setConvertProgressUI(true, 100, st.stage || `Gotowe: ${st.lastOutput}`);
         els.convertBanner.textContent = st.stage || `Gotowe: ${st.lastOutput}`;
         await refreshLibrary();
         if (st.channelActivity && typeof window.applyConverter8ChAnalysis === "function") {
@@ -1639,10 +1662,11 @@ els.pickPcMovieBtn.addEventListener("click", async () => {
       return;
     }
     els.pickPcMovieBtn.textContent = prevText;
-    if (stPill) stPill.textContent = "Konwertowanie...";
+    if (stPill) stPill.textContent = "Konwertowanie 3%";
+    setConvertProgressUI(true, 3, `${data.filename} — uruchamianie konwersji 5.1.2...`);
     els.convertBanner.textContent = `Przetwarzanie: ${data.filename} (tryb wideo: ${data.videoMode})...`;
     if (!convertPollTimer) {
-      convertPollTimer = setInterval(pollConvertStatus, 1500);
+      convertPollTimer = setInterval(pollConvertStatus, 1000);
     }
   } catch (err) {
     els.pickPcMovieBtn.disabled = false;
@@ -2170,6 +2194,16 @@ window.setAtmosMixGroup = function (group, val) {
   if (!state.mixGroups || !(group in state.mixGroups)) return;
   state.mixGroups[group] = Math.max(0, Math.min(2.0, Number(val)));
   updateSpatialPositions();
+};
+
+window.setAtmosChannelGain = function (ch, val) {
+  if (!state.mixChannels || !(ch in state.mixChannels)) return;
+  state.mixChannels[ch] = Math.max(0, Math.min(2.0, Number(val)));
+  updateSpatialPositions();
+};
+
+window.getAtmosChannelGains = function () {
+  return Object.assign({}, state.mixChannels);
 };
 
 window.getAtmosMixGroups = function () {

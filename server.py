@@ -720,16 +720,24 @@ def run_conversion_job(in_path: Path, video_mode: str = "copy"):
     out_path = _get_writable_library_dir() / f"{in_path.stem}.myatmos"
     mode = converter.normalize_video_mode(video_mode)
     mode_lbl = converter.VIDEO_MODES.get(mode, {}).get("label", mode)
+
+    def _on_progress(pct: int, msg: str):
+        with CONVERT_LOCK:
+            CONVERT_STATE["progress"] = max(0, min(99, int(pct)))
+            CONVERT_STATE["stage"] = msg
+
     try:
         with CONVERT_LOCK:
             CONVERT_STATE.update({
                 "busy": True,
                 "filename": in_path.name,
-                "stage": f"Dekodowanie Dolby Atmos 5.1.2 + wideo [{mode_lbl}]...",
+                "progress": 3,
+                "stage": f"Uruchamianie konwersji 5.1.2 [{mode_lbl}]...",
                 "error": "",
             })
-        converter.convert_file(in_path, out_path, video_mode=mode)
+        converter.convert_file(in_path, out_path, video_mode=mode, progress_cb=_on_progress)
         with CONVERT_LOCK:
+            CONVERT_STATE["progress"] = 94
             CONVERT_STATE["stage"] = "Analizowanie aktywności 8 kanałów (5.1.2)..."
         activity = None
         try:
@@ -742,6 +750,7 @@ def run_conversion_job(in_path: Path, video_mode: str = "copy"):
         with CONVERT_LOCK:
             CONVERT_STATE.update({
                 "busy": False,
+                "progress": 100,
                 "stage": f"Gotowe! Utworzono {out_path.name} ({size_mb} MB) + synchronizacja Google Drive",
                 "lastOutput": out_path.name,
                 "channelActivity": activity,
@@ -750,6 +759,7 @@ def run_conversion_job(in_path: Path, video_mode: str = "copy"):
         with CONVERT_LOCK:
             CONVERT_STATE.update({
                 "busy": False,
+                "progress": 0,
                 "stage": "",
                 "error": str(e),
             })
