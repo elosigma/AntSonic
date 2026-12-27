@@ -286,6 +286,28 @@ class DesktopBridge:
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
+    def restart_for_update(self) -> dict:
+        """Apply a staged Google Drive / GitHub update and close the app cleanly so files can be updated."""
+        try:
+            import urllib.request
+            import json as _json
+            req = urllib.request.Request(f"{URL}/api/update/apply", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                data = _json.loads(resp.read().decode("utf-8", errors="replace"))
+            if not data.get("ok"):
+                return data
+            if self._window is not None:
+                import threading
+                def _close_win():
+                    try:
+                        self._window.destroy()
+                    except Exception:
+                        os._exit(0)
+                threading.Timer(0.25, _close_win).start()
+            return data
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
     def dispose(self):
         def _do():
             if self._embedded_wv is not None:

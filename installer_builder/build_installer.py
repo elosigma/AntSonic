@@ -33,6 +33,7 @@ PY_FILES = [
     "desktop_app.py",
     "browser_window.py",
     "addons_manager.py",
+    "updater.py",
 ]
 
 CORE_WHEELS_PKGS = [

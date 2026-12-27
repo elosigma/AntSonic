@@ -399,7 +399,181 @@
     }
   });
 
+  /* ---------- Automatic Google Drive / GitHub Updater UI ---------- */
+  let _updatePollTimer = null;
+  let _updateBannerDismissed = false;
+
+  function renderUpdateState(data) {
+    if (!data || !data.ok) return;
+    const banner = document.getElementById("updateBanner");
+    const bannerText = document.getElementById("updateBannerText");
+    const progWrap = document.getElementById("updateBannerProgressWrap");
+    const progBar = document.getElementById("updateBannerProgressBar");
+    const restartBtn = document.getElementById("updateRestartBtn");
+    const sidebarVer = document.getElementById("sidebarVersionLabel");
+
+    const curVer = data.currentVersion || "2.1.0";
+    const latestVer = data.latestVersion || curVer;
+    const st = data.state || "idle";
+    const srcLabel = data.source === "gdrive" ? "Dysku Google" : "GitHub";
+
+    if (sidebarVer) {
+      sidebarVer.textContent = `v${curVer} • localhost:8800`;
+    }
+
+    // Update Settings -> Chmura card
+    const pill = document.getElementById("updStatusPill");
+    const statusText = document.getElementById("updStatusText");
+    const autoToggle = document.getElementById("updAutoToggle");
+    const urlInput = document.getElementById("updManifestUrlInput");
+    if (data.config) {
+      if (autoToggle && document.activeElement !== autoToggle) {
+        autoToggle.checked = data.config.autoUpdateEnabled !== false;
+      }
+      if (urlInput && document.activeElement !== urlInput && !urlInput.dataset.edited) {
+        urlInput.value = data.config.gdriveUpdateUrl || "";
+      }
+    }
+
+    if (st === "ready") {
+      if (pill) pill.textContent = `Gotowa v${latestVer}`;
+      if (statusText) statusText.textContent = `Aktualizacja v${latestVer} została pobrana z ${srcLabel}. Uruchom ponownie program, aby ją zainstalować.`;
+      if (banner && !_updateBannerDismissed) {
+        banner.style.display = "flex";
+        if (bannerText) bannerText.textContent = `Dostępna aktualizacja v${latestVer} (pobrano z ${srcLabel}) — uruchom ponownie, aby zaktualizować`;
+        if (progWrap) progWrap.style.display = "none";
+        if (restartBtn) restartBtn.style.display = "inline-flex";
+      }
+    } else if (st === "downloading") {
+      const pct = Math.max(0, Math.min(100, Number(data.progress || 0)));
+      const mbInfo = data.totalMB > 0 ? ` (${data.downloadedMB}/${data.totalMB} MB)` : "";
+      if (pill) pill.textContent = `Pobieranie ${pct}%`;
+      if (statusText) statusText.textContent = `Automatyczne pobieranie wersji v${latestVer} z ${srcLabel}... ${pct}%${mbInfo}`;
+      if (banner && !_updateBannerDismissed) {
+        banner.style.display = "flex";
+        if (bannerText) bannerText.textContent = `Pobieranie aktualizacji v${latestVer} z ${srcLabel}... ${pct}%${mbInfo}`;
+        if (progWrap) progWrap.style.display = "block";
+        if (progBar) progBar.style.width = `${pct}%`;
+        if (restartBtn) restartBtn.style.display = "none";
+      }
+    } else if (st === "checking") {
+      if (pill) pill.textContent = "Sprawdzanie...";
+      if (statusText) statusText.textContent = "Sprawdzanie dostępności nowej wersji...";
+    } else if (st === "applying") {
+      if (banner) {
+        banner.style.display = "flex";
+        if (bannerText) bannerText.textContent = `Instalowanie aktualizacji v${latestVer} i ponowne uruchamianie...`;
+        if (progWrap) progWrap.style.display = "none";
+        if (restartBtn) restartBtn.style.display = "none";
+      }
+    } else if (st === "error") {
+      if (pill) pill.textContent = `v${curVer}`;
+      if (statusText && data.error) statusText.textContent = `Nie udało się sprawdzić aktualizacji: ${data.error}`;
+      if (banner) banner.style.display = "none";
+    } else {
+      if (pill) pill.textContent = `Aktualna v${curVer}`;
+      if (statusText) statusText.textContent = `Masz najnowszą wersję AntSonic (v${curVer}).`;
+      if (banner) banner.style.display = "none";
+    }
+
+    // Only keep polling while checking/downloading
+    if (st === "checking" || st === "downloading" || st === "available") {
+      if (!_updatePollTimer) {
+        _updatePollTimer = setInterval(pollUpdateStatus, 2200);
+      }
+    } else if (_updatePollTimer) {
+      clearInterval(_updatePollTimer);
+      _updatePollTimer = null;
+    }
+  }
+
+  async function pollUpdateStatus() {
+    try {
+      const res = await fetch("/api/update/status");
+      if (!res.ok) return;
+      const data = await res.json();
+      renderUpdateState(data);
+    } catch (_) {}
+  }
+
+  document.getElementById("updateDismissBtn")?.addEventListener("click", () => {
+    _updateBannerDismissed = true;
+    const banner = document.getElementById("updateBanner");
+    if (banner) banner.style.display = "none";
+  });
+
+  document.getElementById("updateRestartBtn")?.addEventListener("click", async () => {
+    const btn = document.getElementById("updateRestartBtn");
+    const bannerText = document.getElementById("updateBannerText");
+    if (btn) btn.disabled = true;
+    if (bannerText) bannerText.textContent = "Zamykanie aplikacji i uruchamianie aktualizacji...";
+    try {
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.restart_for_update === "function") {
+        const res = await window.pywebview.api.restart_for_update();
+        if (!res || !res.ok) {
+          throw new Error((res && res.error) || "Błąd uruchamiania aktualizacji.");
+        }
+      } else {
+        const res = await fetch("/api/update/apply", { method: "POST" });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Błąd uruchamiania aktualizacji.");
+      }
+    } catch (err) {
+      if (btn) btn.disabled = false;
+      if (bannerText) bannerText.textContent = `Błąd aktualizacji: ${err.message}`;
+    }
+  });
+
+  document.getElementById("updManifestUrlInput")?.addEventListener("input", (e) => {
+    e.target.dataset.edited = "1";
+  });
+
+  document.getElementById("updSaveBtn")?.addEventListener("click", async () => {
+    const urlInput = document.getElementById("updManifestUrlInput");
+    const autoToggle = document.getElementById("updAutoToggle");
+    const statusText = document.getElementById("updStatusText");
+    const url = (urlInput?.value || "").trim();
+    const autoEn = autoToggle ? !!autoToggle.checked : true;
+    try {
+      const res = await fetch("/api/update/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gdriveUpdateUrl: url, autoUpdateEnabled: autoEn, checkNow: true }),
+      });
+      const data = await res.json();
+      if (urlInput) delete urlInput.dataset.edited;
+      if (!data.ok) {
+        if (statusText) statusText.textContent = data.error || "Błąd zapisu ustawień aktualizacji.";
+        return;
+      }
+      _updateBannerDismissed = false;
+      renderUpdateState(data);
+    } catch (err) {
+      if (statusText) statusText.textContent = `Błąd połączenia z serwerem: ${err.message}`;
+    }
+  });
+
+  document.getElementById("updAutoToggle")?.addEventListener("change", async (e) => {
+    try {
+      await fetch("/api/update/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoUpdateEnabled: !!e.target.checked, checkNow: false }),
+      });
+    } catch (_) {}
+  });
+
+  document.getElementById("updCheckNowBtn")?.addEventListener("click", async () => {
+    _updateBannerDismissed = false;
+    try {
+      const res = await fetch("/api/update/check", { method: "POST" });
+      const data = await res.json();
+      renderUpdateState(data);
+    } catch (_) {}
+  });
+
   loadWindowsDisplays();
   loadRemoteQr();
   loadGdriveCloudPanel();
+  setTimeout(pollUpdateStatus, 1800);
 })();

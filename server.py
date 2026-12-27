@@ -29,6 +29,7 @@ from pathlib import Path
 
 import addons_manager
 import convert as converter
+import updater
 from cinema_engine import (
     Cinema512Engine,
     analyze_calibration_recording,
@@ -1321,6 +1322,34 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "Synchronizacja z Dyskiem Google dozwolona tylko lokalnie."}, HTTPStatus.FORBIDDEN)
             return self.send_json(sync_all_library_to_gdrive())
 
+        if path == "/api/update/check":
+            if not self.is_localhost_client():
+                return self.send_json({"ok": False, "error": "Sprawdzanie aktualizacji dozwolone tylko lokalnie."}, HTTPStatus.FORBIDDEN)
+            st = updater.check_for_updates_async(delay_sec=0.0, auto_download=True)
+            return self.send_json({"ok": True, **st})
+
+        if path == "/api/update/config":
+            if not self.is_localhost_client():
+                return self.send_json({"ok": False, "error": "Konfiguracja aktualizacji dozwolona tylko lokalnie."}, HTTPStatus.FORBIDDEN)
+            try:
+                body = self.read_json_body()
+                saved = updater.save_update_config(body)
+                if body.get("checkNow", True):
+                    updater.check_for_updates_async(delay_sec=0.0, auto_download=True)
+                return self.send_json({"ok": True, "config": saved, **updater.get_update_status()})
+            except Exception as e:
+                return self.send_json({"ok": False, "error": str(e)}, HTTPStatus.BAD_REQUEST)
+
+        if path == "/api/update/apply":
+            if not self.is_localhost_client():
+                return self.send_json({"ok": False, "error": "Instalacja aktualizacji dozwolona tylko lokalnie."}, HTTPStatus.FORBIDDEN)
+            res = updater.apply_staged_update(BASE_DIR)
+            if res.get("ok"):
+                # Shut down server cleanly after response flushes so files aren't locked
+                threading.Timer(0.6, lambda: os._exit(0)).start()
+                return self.send_json(res)
+            return self.send_json(res, HTTPStatus.BAD_REQUEST)
+
         if path == "/api/pick-and-convert":
             if not self.is_localhost_client():
                 return self.send_json({"ok": False, "error": "Wybieranie plików na dysku PC jest dozwolone tylko z localhost."}, HTTPStatus.FORBIDDEN)
@@ -1859,6 +1888,9 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
         if path == "/api/addons":
             return self.send_json({"ok": True, "addons": addons_manager.list_addons()})
 
+        if path == "/api/update/status":
+            return self.send_json({"ok": True, **updater.get_update_status()})
+
         if path == "/api/library/thumb":
             qs = urllib.parse.parse_qs(parsed.query)
             fn = (qs.get("filename") or [""])[0]
@@ -2087,10 +2119,11 @@ def main():
     print(f"  Dekoder Atmos     : {cavern.name if cavern else 'FFmpeg fallback (brak Cavern)'}")
     print(f"  AutoDub Studio    : {AUTODUB_URL} (uruchamianie w tle...)")
     print("=" * 64)
-    # Start AutoDub Studio & Google Drive library auto-sync asynchronously so port 8800 is ready immediately
+    # Start AutoDub Studio, Google Drive auto-sync & background auto-updater asynchronously so port 8800 is ready immediately
     threading.Thread(target=ensure_autodub_running, kwargs={"wait_sec": 15.0}, daemon=True).start()
     if _load_cloud_config().get("autoSyncGdrive", True):
         threading.Thread(target=sync_all_library_to_gdrive, daemon=True).start()
+    updater.check_for_updates_async(delay_sec=3.0, auto_download=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
