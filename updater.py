@@ -36,8 +36,11 @@ from typing import Any
 
 APP_VERSION = "2.1.0"
 
-# Optional default public Google Drive link to `update.json` (can be overridden in Settings -> Chmura)
-DEFAULT_GDRIVE_UPDATE_URL = os.environ.get("ANTSONIC_UPDATE_MANIFEST_URL", "").strip()
+# Default public Google Drive update folder (can be overridden in Settings -> Chmura)
+DEFAULT_GDRIVE_UPDATE_URL = os.environ.get(
+    "ANTSONIC_UPDATE_MANIFEST_URL",
+    "https://drive.google.com/drive/folders/1KMQWEw9lJiFqHhvuVKSdLL7qGH5SnyPE",
+).strip()
 GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/elosigma/AntSonic/releases/latest"
 
 USER_AGENT = f"AntSonic3D/{APP_VERSION} (Windows)"
@@ -177,7 +180,94 @@ def _fetch_json(url: str, timeout: float = 12.0) -> dict[str, Any]:
     return parsed
 
 
+def extract_gdrive_folder_id(url: str) -> str | None:
+    """Extract Google Drive folder ID from folder share URLs."""
+    if not url:
+        return None
+    patterns = [
+        r"drive\.google\.com/drive/(?:u/\d+/)?folders/([a-zA-Z0-9_-]+)",
+        r"drive\.google\.com/embeddedfolderview\?id=([a-zA-Z0-9_-]+)",
+    ]
+    for pat in patterns:
+        m = re.search(pat, url)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _list_public_gdrive_folder(folder_id: str, timeout: float = 12.0) -> list[dict[str, str]]:
+    """List files in a public Google Drive folder via embeddedfolderview (no API key needed)."""
+    url = f"https://drive.google.com/embeddedfolderview?id={folder_id}#list"
+    opener = _build_opener()
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with opener.open(req, timeout=timeout) as resp:
+        html = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+    items: list[dict[str, str]] = []
+    for m in re.finditer(
+        r'href="https://drive\.google\.com/file/d/([a-zA-Z0-9_-]+)/view[^"]*"[^>]*>.*?class="flip-entry-title">([^<]+)<',
+        html,
+        re.S,
+    ):
+        fid = m.group(1).strip()
+        name = m.group(2).strip()
+        if fid and name:
+            items.append({
+                "id": fid,
+                "name": name,
+                "url": f"https://drive.google.com/file/d/{fid}/view",
+            })
+    return items
+
+
+def _check_gdrive_folder(folder_id: str) -> dict[str, Any] | None:
+    """
+    Check a public Google Drive folder for updates:
+    1) If `update.json` exists in the folder, read version + downloadUrl (or auto-pick installer in same folder).
+    2) Otherwise, look for versioned `.exe` / `.zip` files (e.g. `AntSonic_Installer_2.2.0.exe` or `AntSonic_v2.2.0.zip`).
+    """
+    items = _list_public_gdrive_folder(folder_id)
+    if not items:
+        return None
+
+    # 1. Look for update.json inside the folder
+    manifest_item = next((it for it in items if it["name"].lower() == "update.json"), None)
+    pkg_items = [it for it in items if it["name"].lower().endswith((".exe", ".zip"))]
+
+    if manifest_item:
+        data = _fetch_json(manifest_item["url"])
+        remote_ver = str(data.get("version") or "").strip().lstrip("vV")
+        dl_url = str(data.get("downloadUrl") or data.get("url") or "").strip()
+        if not dl_url and pkg_items:
+            dl_url = pkg_items[0]["url"]
+        if remote_ver and dl_url:
+            return {
+                "version": remote_ver,
+                "downloadUrl": dl_url,
+                "notes": str(data.get("notes") or data.get("changelog") or "").strip(),
+                "source": "gdrive",
+            }
+
+    # 2. No update.json -> detect highest version from filename (e.g. AntSonic_Installer_2.2.0.exe)
+    best: dict[str, Any] | None = None
+    for it in pkg_items:
+        m = re.search(r"(\d+\.\d+(?:\.\d+)?)", it["name"])
+        if not m:
+            continue
+        ver = m.group(1)
+        if best is None or is_newer_version(ver, best["version"]):
+            best = {
+                "version": ver,
+                "downloadUrl": it["url"],
+                "notes": f"Plik z Dysku Google: {it['name']}",
+                "source": "gdrive",
+            }
+    return best
+
+
 def _check_gdrive_manifest(manifest_url: str) -> dict[str, Any] | None:
+    folder_id = extract_gdrive_folder_id(manifest_url)
+    if folder_id:
+        return _check_gdrive_folder(folder_id)
     data = _fetch_json(manifest_url)
     remote_ver = str(data.get("version") or "").strip().lstrip("vV")
     dl_url = str(data.get("downloadUrl") or data.get("url") or "").strip()
