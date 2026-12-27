@@ -2202,3 +2202,81 @@ body.music-browser-active #v2PageMusic.active-page {
 .settings-pane.active {
   display: block;
 }
+
+
+/* ---- Windows 11 Settings-Style Hub List & Back Button ---- */
+.win11-hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.win11-hub-row {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.win11-hub-row:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+.win11-hub-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.win11-hub-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.win11-hub-text {
+  flex: 1;
+  min-width: 0;
+}
+.win11-hub-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.win11-hub-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.win11-hub-chev {
+  font-size: 18px;
+  color: var(--text-dim);
+  padding-left: 8px;
+}
+.win11-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+.win11-back-btn:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}

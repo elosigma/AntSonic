@@ -4,6 +4,7 @@
   const pages = {
     player: document.getElementById("v2PagePlayer"),
     music: document.getElementById("v2PageMusic"),
+    sound_hub: document.getElementById("v2PageSoundHub"),
     addon_autoeq: document.getElementById("v2PageAddonAutoEq"),
     addon_headtracking: document.getElementById("v2PageAddonHeadTracking"),
     convert: document.getElementById("v2PageConvert"),
@@ -34,8 +35,9 @@
   }
 
   const TAB_TITLES = {
-    player: "Odtwarzacz",
-    music: "Muzyka & Przeglądarka",
+    player: "Filmy",
+    music: "Muzyka",
+    sound_hub: "Dźwięk 3D",
     addon_autoeq: "Profile słuchawek (AutoEQ)",
     addon_headtracking: "Head Tracking 3D",
     convert: "Konwertowanie 5.1.2",
@@ -64,8 +66,10 @@
     Object.entries(pages).forEach(([name, el]) => {
       if (el) el.classList.toggle("active-page", name === tabName);
     });
+    const hubChildren = new Set(["convert", "monitor", "mixer", "calibration"]);
     document.querySelectorAll(".v2-nav-btn").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.v2Tab === tabName);
+      const match = btn.dataset.v2Tab === tabName || (btn.dataset.v2Tab === "sound_hub" && hubChildren.has(tabName));
+      btn.classList.toggle("active", match);
     });
 
     const mixerPanel = document.getElementById("mixerPanel");
@@ -73,6 +77,9 @@
 
     if (tabName !== "music" && typeof window.hideEmbeddedMusicBrowser === "function") {
       window.hideEmbeddedMusicBrowser();
+    }
+    if (tabName !== "monitor" && typeof window.stopMonitorLiveRoom === "function") {
+      window.stopMonitorLiveRoom();
     }
     if (tabName !== "music") {
       document.body.classList.remove("music-browser-active");
@@ -112,6 +119,12 @@
 
   document.querySelectorAll(".v2-nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => activateV2Tab(btn.dataset.v2Tab));
+  });
+  document.querySelectorAll("[data-hub-open]").forEach((btn) => {
+    btn.addEventListener("click", () => activateV2Tab(btn.dataset.hubOpen));
+  });
+  document.querySelectorAll("[data-hub-back]").forEach((btn) => {
+    btn.addEventListener("click", () => activateV2Tab(btn.dataset.hubBack));
   });
 
   const goToDubbingBtn = document.getElementById("goToDubbingBtn");

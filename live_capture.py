@@ -82,31 +82,35 @@ class LiveCapture512Engine:
         self._delay_ring = np.zeros((0, 2), dtype=np.float32)
 
     def _lowpass_lfe(self, mono: np.ndarray) -> np.ndarray:
-        """Simple 1-pole ~120 Hz lowpass filter for LFE subwoofer extraction."""
-        alpha = 0.0155  # ~120 Hz at 48 kHz
-        out = np.empty_like(mono)
-        y = self._lfe_state
-        for i in range(len(mono)):
-            y = y + alpha * (mono[i] - y)
-            out[i] = y
-        self._lfe_state = float(y)
-        return out
+        """Fast vectorized ~120 Hz lowpass filter for LFE subwoofer extraction (Pentium-friendly)."""
+        n = len(mono)
+        if n == 0:
+            return mono
+        # Fast O(N) C-level moving-average lowpass (~120 Hz cutoff at 48 kHz = ~180 samples window)
+        win = 180
+        if not hasattr(self, "_lfe_tail") or len(self._lfe_tail) != win - 1:
+            self._lfe_tail = np.zeros(win - 1, dtype=np.float32)
+        padded = np.concatenate((self._lfe_tail, mono.astype(np.float32, copy=False)))
+        self._lfe_tail = padded[-(win - 1):].copy()
+        csum = np.empty(len(padded) + 1, dtype=np.float64)
+        csum[0] = 0.0
+        np.cumsum(padded, out=csum[1:])
+        return ((csum[win:] - csum[:-win]) / win).astype(np.float32)
 
     def _highpass_height(self, stereo: np.ndarray) -> np.ndarray:
-        """Simple 1-pole ~650 Hz highpass filter for ambient overhead extraction."""
-        rc = 0.918  # ~650 Hz at 48 kHz
-        out = np.empty_like(stereo)
-        prev_in = self._hp_prev_in
-        prev_out = self._hp_prev_out
-        for i in range(len(stereo)):
-            x = stereo[i]
-            y = rc * (prev_out + x - prev_in)
-            out[i] = y
-            prev_in = x
-            prev_out = y
-        self._hp_prev_in = prev_in
-        self._hp_prev_out = prev_out
-        return out
+        """Fast vectorized ~650 Hz highpass filter (original - moving average) for overhead extraction."""
+        n = len(stereo)
+        if n == 0:
+            return stereo
+        win = 32  # ~650 Hz cutoff at 48 kHz
+        if not hasattr(self, "_hp_tail") or self._hp_tail.shape != (win - 1, 2):
+            self._hp_tail = np.zeros((win - 1, 2), dtype=np.float32)
+        padded = np.vstack((self._hp_tail, stereo.astype(np.float32, copy=False)))
+        self._hp_tail = padded[-(win - 1):].copy()
+        csum = np.zeros((len(padded) + 1, 2), dtype=np.float64)
+        np.cumsum(padded, axis=0, out=csum[1:])
+        low = ((csum[win:] - csum[:-win]) / win).astype(np.float32)
+        return (stereo - low).astype(np.float32)
 
     def _upmix_to_512(self, pcm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """

@@ -1772,12 +1772,15 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 "oadec + EBU ADM 3D (ITU-R BS.2127)" if (oadec and ebu_active)
                 else ("oadec 5.1.2 (TrueHD + E-AC-3 Atmos)" if oadec else (cavern.name if cavern else "FFmpeg 5.1.2"))
             )
+            nvenc_ok = converter.has_nvenc_gpu()
             return self.send_json({
                 "lanUrl": f"http://{ip}:{port}",
                 "remoteUrl": f"http://{ip}:{port}/remote",
                 "port": port,
                 "oadecReady": oadec is not None,
                 "ebuAdmActive": ebu_active,
+                "nvencReady": nvenc_ok,
+                "recommendedVideoMode": "h264_compact" if nvenc_ok else "copy",
                 "cavernReady": (oadec is not None) or (cavern is not None),
                 "cavernTool": tool_name,
                 "videoModes": converter.VIDEO_MODES,

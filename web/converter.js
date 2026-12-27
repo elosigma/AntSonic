@@ -518,10 +518,23 @@
     return out;
   }
 
+  let monRafId = null;
+
+  function stopMonitorLiveRoom() {
+    if (monRafId !== null) {
+      cancelAnimationFrame(monRafId);
+      monRafId = null;
+    }
+    monLoopStarted = false;
+  }
+
   function drawMonitorRoomFrame() {
-    requestAnimationFrame(drawMonitorRoomFrame);
     const page = $("v2PageMonitor");
-    if (!page || !page.classList.contains("active-page")) return;
+    if (!page || !page.classList.contains("active-page")) {
+      stopMonitorLiveRoom();
+      return;
+    }
+    monRafId = requestAnimationFrame(drawMonitorRoomFrame);
 
     const topCanvas = $("monTopCanvas");
     const frontCanvas = $("monFrontCanvas");
@@ -836,10 +849,11 @@
     }
     if (!monLoopStarted) {
       monLoopStarted = true;
-      requestAnimationFrame(drawMonitorRoomFrame);
+      monRafId = requestAnimationFrame(drawMonitorRoomFrame);
     }
   }
 
   window.ensureMonitorLiveRoom = ensureMonitorLiveRoom;
+  window.stopMonitorLiveRoom = stopMonitorLiveRoom;
   window.ensureCalLiveRoom = ensureMonitorLiveRoom;
 })();

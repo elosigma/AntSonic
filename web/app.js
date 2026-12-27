@@ -1522,9 +1522,16 @@ async function fetchServerInfo() {
     if (cvPill) {
       cvPill.textContent = info.ebuAdmActive ? "oadec + EBU ADM 3D (Aktywny)" : (info.cavernTool || "oadec 5.1.2 / FFmpeg");
     }
+    // Auto-select fast "copy" (no re-encode) on older PCs/laptops without NVIDIA NVENC!
+    if (els.pcVideoModeSelect && !els.pcVideoModeSelect.dataset.userPicked && info.recommendedVideoMode) {
+      els.pcVideoModeSelect.value = info.recommendedVideoMode;
+    }
+    const gpuLine = info.nvencReady
+      ? `<strong style="color:#6ccb5f;">NVIDIA NVENC</strong> (sprzętowa kompresja GPU)`
+      : `<strong style="color:#60cdff;">Tryb lekki CPU</strong> (brak NVENC → domyślnie Oryginał 1:1 bez obciążania procesora)`;
     els.convertBanner.innerHTML =
       `<div style="display:flex; flex-direction:column; gap:3px; padding:8px 10px; background:var(--bg-input); border:1px solid var(--border); border-radius:5px;">` +
-      `<div><strong>Silnik Atmos:</strong> ${escapeHtml(info.cavernTool || "FFmpeg 5.1.2")}</div>` +
+      `<div><strong>Silnik Atmos:</strong> ${escapeHtml(info.cavernTool || "FFmpeg 5.1.2")} • <strong>Wideo:</strong> ${gpuLine}</div>` +
       `<div><strong>EBU ADM 3D:</strong> ${ebuLine}</div>` +
       `<div><strong>Obsługiwane formaty:</strong> TrueHD Atmos, E-AC-3 JOC, AC-3, DTS / DTS-HD, AAC, FLAC, Stereo (każdy MKV / MP4) • Wi-Fi: <code>${escapeHtml(info.lanUrl)}</code></div>` +
       `</div>`;

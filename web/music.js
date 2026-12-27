@@ -199,6 +199,10 @@
   function hideEmbeddedMusicBrowser() {
     isMusicTabVisible = false;
     document.body.classList.remove("music-browser-active");
+    if (vuRaf) {
+      cancelAnimationFrame(vuRaf);
+      vuRaf = null;
+    }
     if (hasNativeEmbedBridge()) {
       window.pywebview.api.embed_browser_hide().catch(() => {});
     }
@@ -442,6 +446,10 @@
     const buf = new Uint8Array(128);
     const freqBuf = new Uint8Array(128);
     const tick = () => {
+      if (!isMusicTabVisible || activeMusicSubTab !== "local") {
+        vuRaf = null;
+        return;
+      }
       vuRaf = requestAnimationFrame(tick);
       if (!audioCtx || audioCtx.state !== "running") return;
       CH_DEFS.forEach((c) => {

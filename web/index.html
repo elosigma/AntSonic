@@ -20,27 +20,15 @@
       <nav class="sidebar-nav" aria-label="Główna nawigacja">
         <button class="v2-nav-btn active" data-v2-tab="player">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span>Odtwarzacz</span>
+          <span>Filmy</span>
         </button>
         <button class="v2-nav-btn" data-v2-tab="music">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          <span>Muzyka &amp; Przeglądarka</span>
+          <span>Muzyka</span>
         </button>
-        <button class="v2-nav-btn" data-v2-tab="convert">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <span>Konwertowanie</span>
-        </button>
-        <button class="v2-nav-btn" data-v2-tab="monitor">
+        <button class="v2-nav-btn" data-v2-tab="sound_hub">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Podgląd dźwięku</span>
-        </button>
-        <button class="v2-nav-btn" data-v2-tab="mixer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-          <span>Mikser 3D</span>
-        </button>
-        <button class="v2-nav-btn" data-v2-tab="calibration">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
-          <span>Kalibracja</span>
+          <span>Dźwięk 3D</span>
         </button>
 
         <!-- Dynamic Add-on Tabs: shown ONLY when downloaded & enabled in Ustawienia -> Dodatki -->
@@ -391,11 +379,58 @@
       </div>
 
       <!-- ============================================================ -->
+      <!-- HUB: DŹWIĘK 3D (Windows 11 Settings-style clean tiles)       -->
+      <!-- ============================================================ -->
+      <div id="v2PageSoundHub" class="v2-tab-page">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Dźwięk 3D i Narzędzia</h1>
+            <p class="page-subtitle">Wybierz narzędzie — zero bałaganu, każdy panel otwiera się osobno</p>
+          </div>
+        </div>
+        <div class="win11-hub-list">
+          <button type="button" class="win11-hub-row" data-hub-open="convert">
+            <div class="win11-hub-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+            <div class="win11-hub-text">
+              <div class="win11-hub-title">Konwertowanie 5.1.2 i Eksport</div>
+              <div class="win11-hub-sub">Przerabiaj filmy (oadec / EBU ADM / FFmpeg), eksportuj do zwykłego 5.1 lub Stereo i sprawdzaj wykres 8 kanałów</div>
+            </div>
+            <span class="win11-hub-chev">›</span>
+          </button>
+          <button type="button" class="win11-hub-row" data-hub-open="calibration">
+            <div class="win11-hub-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg></div>
+            <div class="win11-hub-text">
+              <div class="win11-hub-title">Pokój 3D i Kalibracja Akustyczna</div>
+              <div class="win11-hub-sub">Kalibracja mikrofonem, wymiary pokoju w metrach, wysokość głośników i test 8 kanałów</div>
+            </div>
+            <span class="win11-hub-chev">›</span>
+          </button>
+          <button type="button" class="win11-hub-row" data-hub-open="mixer">
+            <div class="win11-hub-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></div>
+            <div class="win11-hub-text">
+              <div class="win11-hub-title">Mikser Przestrzenny 3D</div>
+              <div class="win11-hub-sub">Regulacja głośności kanałów 5.1.2 na żywo (Front, Dialogi, Surround, Bas, Sufit) oraz własne obiekty 3D</div>
+            </div>
+            <span class="win11-hub-chev">›</span>
+          </button>
+          <button type="button" class="win11-hub-row" data-hub-open="monitor">
+            <div class="win11-hub-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <div class="win11-hub-text">
+              <div class="win11-hub-title">Podgląd Dźwięku 3D (Na żywo)</div>
+              <div class="win11-hub-sub">Podgląd prawdziwych obiektów 3D ADM oraz kanałów 5.1.2 w czasie rzeczywistym, zwalnianie i pętla</div>
+            </div>
+            <span class="win11-hub-chev">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ============================================================ -->
       <!-- TAB 4: KONWERTOWANIE + WYKRESY 8 KANAŁÓW 5.1.2               -->
       <!-- ============================================================ -->
       <div id="v2PageConvert" class="v2-tab-page">
         <div class="page-header">
           <div>
+            <button type="button" class="win11-back-btn" data-hub-back="sound_hub">← Wróć do Dźwięk 3D</button>
             <h1 class="page-title">Konwertowanie Filmów 5.1.2</h1>
             <p class="page-subtitle">Dekodowanie Dolby TrueHD Atmos / E-AC-3 JOC (wbudowany silnik oadec), kompresja GPU NVENC i eksport do 5.1 / Stereo</p>
           </div>
@@ -476,6 +511,7 @@
       <div id="v2PageMonitor" class="v2-tab-page">
         <div class="page-header">
           <div>
+            <button type="button" class="win11-back-btn" data-hub-back="sound_hub">← Wróć do Dźwięk 3D</button>
             <h1 class="page-title">Podgląd Dźwięku 3D (Na żywo)</h1>
             <p class="page-subtitle">Ruch obiektów 5.1.2 na żywo z możliwością zwalniania tempa, zapętlania i odsłuchu samych kanałów górnych</p>
           </div>
@@ -526,6 +562,7 @@
       <div id="v2PageMixer" class="v2-tab-page">
         <div class="page-header">
           <div>
+            <button type="button" class="win11-back-btn" data-hub-back="sound_hub">← Wróć do Dźwięk 3D</button>
             <h1 class="page-title">Mikser Przestrzenny 3D</h1>
             <p class="page-subtitle">Reguluj na żywo głośność kanałów 5.1.2 w filmie oraz testuj własne obiekty 3D w pokoju</p>
           </div>
@@ -613,6 +650,7 @@
       <div id="v2PageCalibration" class="v2-tab-page">
         <div class="page-header">
           <div>
+            <button type="button" class="win11-back-btn" data-hub-back="sound_hub">← Wróć do Dźwięk 3D</button>
             <h1 class="page-title">Pokój 3D &amp; Kalibracja Akustyczna</h1>
             <p class="page-subtitle">Krok 1: Kalibracja mikrofonem → Krok 2: Wymiary pokoju w metrach → Krok 3: Pozycje głośników</p>
           </div>
