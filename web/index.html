@@ -90,7 +90,7 @@
 
       <div class="sidebar-footer">
         <div>Silnik audio: oadec / AC-3</div>
-        <div id="sidebarVersionLabel" style="font-family:var(--font-mono);">v2.1.1 • localhost:8800</div>
+        <div id="sidebarVersionLabel" style="font-family:var(--font-mono);">v2.2.0 • localhost:8800</div>
       </div>
     </aside>
 
@@ -643,6 +643,30 @@
             <select id="pcMicSelect" class="grow"></select>
           </div>
           <p class="hint" id="calStatusText">Ustaw mikrofon w miejscu odsłuchu i uruchom pomiar opóźnienia (ms), głośności góry (dB) i poziomu LFE.</p>
+        </section>
+
+        <section class="card">
+          <div class="panel-header">
+            <div class="panel-title">Skaner Głowy i Uszu 3D (Zwykła kamera — bez TrueDepth)</div>
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <button id="faceScanStartBtn" class="primary">Rozpocznij skan kamerą</button>
+              <button id="faceScanCaptureNowBtn" style="display:none;">Zapisz krok teraz</button>
+              <button id="faceScanStopBtn" disabled>Zatrzymaj</button>
+            </div>
+          </div>
+          <p class="hint" id="faceScanStatus" style="margin-top:0;">Obróć głowę w 3 prostych krokach przed zwykłą kamerą (PC lub telefon), aby obliczyć rozstaw uszu (ITD), głębokość głowy i spersonalizowane pasmo HRTF 3D. Obraz jest przetwarzany w 100% lokalnie.</p>
+
+          <div class="face-step-pills">
+            <span class="face-step-pill">1. Patrz prosto</span>
+            <span class="face-step-pill">2. Obrót w lewo</span>
+            <span class="face-step-pill">3. Obrót w prawo</span>
+          </div>
+
+          <div id="faceScanPreviewWrap" class="face-scan-preview" style="display:none;">
+            <canvas id="faceScanCanvas" width="480" height="360"></canvas>
+          </div>
+
+          <div id="faceScanResult" class="face-metrics-grid" style="display:none;"></div>
         </section>
 
         <section class="card">
@@ -1389,6 +1413,7 @@
   <script src="/i18n.js?v=3.1"></script>
   <script src="/addons.js?v=3.1"></script>
   <script src="/virtual_room.js?v=3.1"></script>
+  <script src="/face_scan.js?v=3.2"></script>
   <script src="/v2_ui.js?v=3.1"></script>
 </body>
 </html>

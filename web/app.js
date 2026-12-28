@@ -2206,6 +2206,13 @@ window.getAtmosChannelGains = function () {
   return Object.assign({}, state.mixChannels);
 };
 
+window.applyScannedEarProfile = function (scanned) {
+  if (!scanned || typeof scanned !== "object") return;
+  state.earProfile = { ...state.earProfile, ...scanned };
+  applyEarProfileToAudio();
+  updateSpatialPositions();
+};
+
 window.getAtmosMixGroups = function () {
   return Object.assign({}, state.mixGroups);
 };
