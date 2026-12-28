@@ -1,8 +1,8 @@
-/* AntSonic 3D — Regular Camera 3D Head & Ear HRTF Scanner (No TrueDepth Required)
- * 100% local in-browser computer vision:
- *   Step 1: Front view  -> eye-band IPD scale (6.3 cm) -> head width (cm) & Woodworth ITD (ms)
- *   Step 2: Turn Left   -> right ear profile -> head depth (cm) & pinna vertical ratio
- *   Step 3: Turn Right  -> left ear profile  -> symmetry & final personalized HRTF curve
+/* AntSonic 3D — iPhone Face ID-Style 5-Direction 3D Head & Ear HRTF Scanner
+ * - Exact 1:1 center-crop (zero squishing/stretching on portrait phones like Samsung S26 Ultra!)
+ * - 5 guided angles: Front -> Left -> Right -> Up -> Down
+ * - 60-tick radial Apple Face ID ring animation + Polish voice guidance
+ * - 100% local in-browser processing (zero server upload)
  */
 
 (function () {
@@ -11,26 +11,48 @@
   const STEPS = [
     {
       id: "front",
-      title: "Krok 1/3: Patrz prosto w kamerę",
-      hint: "Ustaw twarz w owalu i patrz prosto przed siebie przez 2 sekundy.",
-      speech: "Patrz prosto w kamerę i nie ruszaj głową.",
-      arrow: "CENTER",
+      title: "1/5 • Patrz prosto w kamerę",
+      hint: "Ustaw twarz pośrodku kółka i patrz prosto przed siebie.",
+      speech: "Patrz prosto w kamerę.",
+      dir: "CENTER",
+      sectorStartDeg: -126, // 72 deg sector
     },
     {
       id: "left",
-      title: "Krok 2/3: Obróć głowę powoli w lewo",
-      hint: "Obróć głowę w lewo (pokaż prawe ucho kamerze) i przytrzymaj chwilę.",
+      title: "2/5 • Obróć głowę powoli w lewo",
+      hint: "Powoli obróć głowę w lewo, aby zeskanować prawe ucho.",
       speech: "Powoli obróć głowę w lewo.",
-      arrow: "LEFT",
+      dir: "LEFT",
+      sectorStartDeg: -198,
     },
     {
       id: "right",
-      title: "Krok 3/3: Obróć głowę powoli w prawo",
-      hint: "Obróć głowę w prawo (pokaż lewe ucho kamerze) i przytrzymaj chwilę.",
+      title: "3/5 • Obróć głowę powoli w prawo",
+      hint: "Powoli obróć głowę w prawo, aby zeskanować lewe ucho.",
       speech: "Teraz powoli obróć głowę w prawo.",
-      arrow: "RIGHT",
+      dir: "RIGHT",
+      sectorStartDeg: -54,
+    },
+    {
+      id: "up",
+      title: "4/5 • Unieś głowę lekko w górę",
+      hint: "Delikatnie podnieś podbródek w górę — kalibracja kanałów górnych Atmos.",
+      speech: "Unieś głowę lekko w górę.",
+      dir: "UP",
+      sectorStartDeg: 18,
+    },
+    {
+      id: "down",
+      title: "5/5 • Opuść głowę lekko w dół",
+      hint: "Delikatnie opuść podbródek w dół — kalibracja poziomu horyzontu.",
+      speech: "Na koniec opuść głowę lekko w dół.",
+      dir: "DOWN",
+      sectorStartDeg: 90,
     },
   ];
+
+  const TOTAL_TICKS = 60;
+  const TICKS_PER_STEP = TOTAL_TICKS / STEPS.length; // 12 ticks per direction
 
   let stream = null;
   let videoEl = null;
@@ -38,15 +60,14 @@
   let offCtx = null;
   let rafId = null;
   let scanning = false;
+  let celebrating = false;
+  let celebrateStartMs = 0;
   let stepIdx = 0;
-  let holdProgress = 0; // 0..1
+  let holdProgress = 0; // 0..1 within current step
   let lastTickMs = 0;
+  let tickState = new Float32Array(TOTAL_TICKS); // 0..1 per radial tick
 
-  let samples = {
-    front: [],
-    left: [],
-    right: [],
-  };
+  let samples = { front: [], left: [], right: [], up: [], down: [] };
 
   function speakPl(text) {
     try {
@@ -54,7 +75,7 @@
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "pl-PL";
-      u.rate = 1.02;
+      u.rate = 1.0;
       window.speechSynthesis.speak(u);
     } catch (_) {}
   }
@@ -70,8 +91,8 @@
 
   function updateStepPills() {
     document.querySelectorAll(".face-step-pill").forEach((pill, i) => {
-      pill.classList.toggle("active", scanning && i === stepIdx);
-      pill.classList.toggle("done", i < stepIdx || (!scanning && samples.right.length > 0));
+      pill.classList.toggle("active", scanning && !celebrating && i === stepIdx);
+      pill.classList.toggle("done", i < stepIdx || celebrating || (!scanning && samples.down.length > 0));
     });
   }
 
@@ -95,35 +116,35 @@
     `;
   }
 
-  // Fast local YCbCr skin-region + dark eye-band detector on 160x120 downscaled frame
-  function analyzeFrame(imgData, w, h) {
+  // Compute exact 1:1 center-crop source rect so portrait/landscape camera is NEVER squished!
+  function getSquareCrop(vw, vh) {
+    const side = Math.min(vw, vh);
+    const sx = Math.floor((vw - side) / 2);
+    const sy = Math.floor((vh - side) / 2);
+    return { sx, sy, side };
+  }
+
+  // Fast local YCbCr skin-region + dark eye-band detector on 140x140 un-stretched square frame
+  function analyzeSquareFrame(imgData, sz) {
     const d = imgData.data;
-    // Focus on central oval region (x: 15%..85%, y: 8%..92%)
-    const x0 = Math.floor(w * 0.15);
-    const x1 = Math.floor(w * 0.85);
-    const y0 = Math.floor(h * 0.08);
-    const y1 = Math.floor(h * 0.92);
+    const pad = Math.floor(sz * 0.14);
+    const x0 = pad, x1 = sz - pad;
+    const y0 = pad, y1 = sz - pad;
 
     let count = 0;
-    let sumX = 0;
-    let sumY = 0;
-    let minX = w, maxX = 0, minY = h, maxY = 0;
-
-    // Column & row histograms for robust 5th..95th percentile bounding box (ignores background noise)
-    const colCnt = new Uint16Array(w);
-    const rowCnt = new Uint16Array(h);
+    let sumX = 0, sumY = 0;
+    let minX = sz, maxX = 0, minY = sz, maxY = 0;
+    const colCnt = new Uint16Array(sz);
+    const rowCnt = new Uint16Array(sz);
 
     for (let y = y0; y < y1; y++) {
-      const rowOff = y * w * 4;
+      const rowOff = y * sz * 4;
       for (let x = x0; x < x1; x++) {
         const i = rowOff + x * 4;
-        const r = d[i];
-        const g = d[i + 1];
-        const b = d[i + 2];
-        // YCbCr skin-tone range (works across diverse lighting and skin tones)
+        const r = d[i], g = d[i + 1], b = d[i + 2];
         const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
         const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-        if (r > 45 && cb >= 75 && cb <= 132 && cr >= 130 && cr <= 178) {
+        if (r > 42 && cb >= 75 && cb <= 133 && cr >= 129 && cr <= 179) {
           count++;
           sumX += x;
           sumY += y;
@@ -138,11 +159,10 @@
     }
 
     const areaRatio = count / ((x1 - x0) * (y1 - y0));
-    if (count < 260 || areaRatio < 0.035) {
+    if (count < 220 || areaRatio < 0.035) {
       return { detected: false, areaRatio };
     }
 
-    // Trim 6% outliers from left/right/top/bottom
     const trim = Math.max(1, Math.floor(count * 0.06));
     let acc = 0, pMinX = minX, pMaxX = maxX, pMinY = minY, pMaxY = maxY;
     for (let x = minX; x <= maxX; x++) { acc += colCnt[x]; if (acc >= trim) { pMinX = x; break; } }
@@ -154,23 +174,19 @@
     for (let y = maxY; y >= minY; y--) { acc += rowCnt[y]; if (acc >= trim) { pMaxY = y; break; } }
 
     const faceW = Math.max(12, pMaxX - pMinX);
-    const faceH = Math.max(16, pMaxY - pMinY);
-    const cx = sumX / count;
-    const cy = sumY / count;
+    const faceH = Math.max(14, pMaxY - pMinY);
 
-    // Estimate eye-pair distance in upper-middle band of face (28%..48% from top)
+    // Eye-band horizontal dark peaks inside upper-middle face (28%..48%)
     const eyeY0 = Math.floor(pMinY + faceH * 0.28);
     const eyeY1 = Math.floor(pMinY + faceH * 0.48);
-    const midX = Math.floor((pMinX + pMaxX) / 2);
     let leftDarkX = pMinX + faceW * 0.30;
     let rightDarkX = pMinX + faceW * 0.70;
-    let bestL = 999999;
-    let bestR = 999999;
+    let bestL = 999999, bestR = 999999;
 
     for (let x = Math.floor(pMinX + faceW * 0.16); x < Math.floor(pMinX + faceW * 0.44); x++) {
       let lum = 0;
       for (let y = eyeY0; y < eyeY1; y++) {
-        const i = (y * w + x) * 4;
+        const i = (y * sz + x) * 4;
         lum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
       }
       if (lum < bestL) { bestL = lum; leftDarkX = x; }
@@ -178,28 +194,21 @@
     for (let x = Math.floor(pMinX + faceW * 0.56); x < Math.floor(pMinX + faceW * 0.84); x++) {
       let lum = 0;
       for (let y = eyeY0; y < eyeY1; y++) {
-        const i = (y * w + x) * 4;
+        const i = (y * sz + x) * 4;
         lum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
       }
       if (lum < bestR) { bestR = lum; rightDarkX = x; }
     }
 
-    const eyeDistPx = clamp(rightDarkX - leftDarkX, faceW * 0.32, faceW * 0.54);
-    // Horizontal asymmetry helps confirm head turn left/right
-    const normCx = (cx - w / 2) / (w / 2); // -1..1
-    const aspect = faceW / faceH;
+    const eyeDistPx = clamp(rightDarkX - leftDarkX, faceW * 0.33, faceW * 0.52);
 
     return {
       detected: true,
-      areaRatio,
       faceW,
       faceH,
       eyeDistPx,
-      cx,
-      cy,
-      normCx,
-      aspect,
-      box: { x: pMinX / w, y: pMinY / h, w: faceW / w, h: faceH / h },
+      cx: sumX / count,
+      cy: sumY / count,
     };
   }
 
@@ -209,42 +218,32 @@
     return s[Math.floor(s.length / 2)];
   }
 
-  function finalizeScan() {
-    stopCamera(false);
-
-    // Extract robust medians from collected frames
-    const fW = median(samples.front.map((s) => s.faceW)) || 58;
-    const fH = median(samples.front.map((s) => s.faceH)) || 78;
+  function computeAndApplyProfile() {
+    const fW = median(samples.front.map((s) => s.faceW)) || 56;
+    const fH = median(samples.front.map((s) => s.faceH)) || 74;
     const eyePx = median(samples.front.map((s) => s.eyeDistPx)) || (fW * 0.42);
 
-    // Real-world cm/px scale anchored to adult average IPD (6.3 cm)
     const cmPerPx = 6.3 / Math.max(10, eyePx);
-    // Ear-to-ear head width is ~1.06x visible frontal cheekbone/temple width
     const headWidthCm = clamp(fW * cmPerPx * 1.06, 13.4, 18.0);
 
-    // Side profiles give head front-to-back depth & vertical ear proportion
-    const leftW = median(samples.left.map((s) => s.faceW)) || (fW * 1.18);
-    const rightW = median(samples.right.map((s) => s.faceW)) || (fW * 1.18);
-    const sideAvgW = (leftW + rightW) / 2;
-    const headDepthCm = clamp(sideAvgW * cmPerPx * 1.18, 17.2, 22.4);
+    const leftW = median(samples.left.map((s) => s.faceW)) || (fW * 1.16);
+    const rightW = median(samples.right.map((s) => s.faceW)) || (fW * 1.16);
+    const headDepthCm = clamp(((leftW + rightW) / 2) * cmPerPx * 1.18, 17.2, 22.4);
 
-    // Pinna vertical height correlates closely with facial middle-third (eyebrow to nose base ~31% of face height)
+    // Combine side ear height with vertical up/down tilt measurements
     const sideH = median([...samples.left, ...samples.right].map((s) => s.faceH)) || fH;
+    const vertH = median([...samples.up, ...samples.down].map((s) => s.faceH)) || fH;
     const pinnaHeightCm = clamp(sideH * cmPerPx * 0.31, 5.2, 7.4);
+    const verticalRatio = clamp(vertH / Math.max(12, fH), 0.78, 1.22);
 
-    // Woodworth's acoustic ITD (Interaural Time Difference) formula for spherical head:
-    // ITD_max = (r / c) * (1 + pi/2) ≈ (headWidth / 2 / 343) * 2.5708
     const radiusM = (headWidthCm / 100) / 2;
     const itdMs = clamp((radiusM / 343.0) * (1 + Math.PI / 2) * 1000, 0.50, 0.78);
 
-    // Acoustic HRTF mapping:
-    // Smaller pinna -> higher Blauert overhead resonance; larger pinna -> lower frequency
     const topFreqHz = Math.round(clamp(9450 - (pinnaHeightCm - 5.2) * 860, 7300, 9600));
     const horizonNotchHz = Math.round(clamp(topFreqHz * 0.91, 6600, 8800));
-    // Deeper head -> stronger rear high-frequency acoustic shadow
     const rearDampHz = Math.round(clamp(5150 - (headDepthCm - 17.2) * 195, 3900, 5200));
     const topGainDb = Number(clamp(5.0 + (headWidthCm - 15.2) * 0.25, 4.4, 6.4).toFixed(1));
-    const elevationSpread = Number(clamp(1.0 + (6.3 - pinnaHeightCm) * 0.08, 0.90, 1.16).toFixed(2));
+    const elevationSpread = Number(clamp((1.0 + (6.3 - pinnaHeightCm) * 0.08) * (0.9 + 0.1 * verticalRatio), 0.90, 1.20).toFixed(2));
 
     const scannedProfile = {
       headWidthCm: Number(headWidthCm.toFixed(1)),
@@ -263,11 +262,9 @@
     if (typeof window.applyScannedEarProfile === "function") {
       window.applyScannedEarProfile(scannedProfile);
     }
-
     renderSavedResult(scannedProfile);
-    updateStepPills();
     setStatus(
-      `Skan zakończony! Dopasowano dźwięk 3D do Twojej głowy (${scannedProfile.headWidthCm} cm, ITD ${scannedProfile.itdMs} ms, góra ${topFreqHz} Hz).`
+      `Skan 3D zakończony! Głowa ${scannedProfile.headWidthCm} cm, ITD ${scannedProfile.itdMs} ms, ucho ${scannedProfile.pinnaHeightCm} cm, góra ${topFreqHz} Hz.`
     );
     speakPl("Skan zakończony. Twój profil dźwięku 3D został zastosowany.");
   }
@@ -275,136 +272,203 @@
   function advanceStep(manual = false) {
     const cur = STEPS[stepIdx];
     if (manual && samples[cur.id].length === 0) {
-      samples[cur.id].push({ faceW: 58, faceH: 78, eyeDistPx: 24.5 });
+      samples[cur.id].push({ faceW: 56, faceH: 74, eyeDistPx: 23.5 });
     }
+    // Lock all 12 ticks of this step
+    const baseTick = stepIdx * TICKS_PER_STEP;
+    for (let k = 0; k < TICKS_PER_STEP; k++) {
+      tickState[(baseTick + k) % TOTAL_TICKS] = 1.0;
+    }
+
     stepIdx++;
     holdProgress = 0;
+
     if (stepIdx >= STEPS.length) {
-      finalizeScan();
+      celebrating = true;
+      celebrateStartMs = performance.now();
+      computeAndApplyProfile();
+      updateStepPills();
       return;
     }
+
     updateStepPills();
     const next = STEPS[stepIdx];
     setStatus(`${next.title} — ${next.hint}`);
     speakPl(next.speech);
   }
 
-  function drawOverlay(ctx, W, H, det) {
+  function drawFaceIdRing(ctx, W, H, ts, det) {
     const cx = W / 2;
     const cy = H / 2;
-    const rx = W * 0.23;
-    const ry = H * 0.37;
+    const camR = W * 0.345;
+    const ringInnerR = camR + 10;
+    const ringOuterIdle = camR + 22;
+    const ringOuterDone = camR + 30;
 
-    // Subtle dark vignette outside head oval
-    ctx.save();
-    ctx.fillStyle = "rgba(12, 14, 18, 0.48)";
-    ctx.beginPath();
-    ctx.rect(0, 0, W, H);
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2, true);
-    ctx.fill("evenodd");
+    // 1. Clean dark studio canvas background
+    ctx.fillStyle = "#141414";
+    ctx.fillRect(0, 0, W, H);
 
-    // Guide oval border
-    ctx.strokeStyle = det && det.detected ? "rgba(96, 205, 255, 0.85)" : "rgba(255, 255, 255, 0.35)";
-    ctx.lineWidth = 2.2;
+    // 2. Draw UN-STRETCHED 1:1 center-cropped mirrored camera inside a circular aperture
+    if (videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+      const { sx, sy, side } = getSquareCrop(videoEl.videoWidth, videoEl.videoHeight);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, camR, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Mirror horizontally around cx
+      ctx.translate(cx, cy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(videoEl, sx, sy, side, side, -camR, -camR, camR * 2, camR * 2);
+      ctx.restore();
+    }
+
+    // Subtle crisp border around circular camera viewport
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.arc(cx, cy, camR, 0, Math.PI * 2);
+    ctx.strokeStyle = celebrating
+      ? "rgba(108, 203, 95, 0.9)"
+      : (det && det.detected ? "rgba(96, 205, 255, 0.55)" : "rgba(255, 255, 255, 0.18)");
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Progress arc around oval
-    if (holdProgress > 0.01) {
-      ctx.strokeStyle = "#6ccb5f";
-      ctx.lineWidth = 4.5;
+    // 3. Apple Face ID 60-tick radial segmented ring
+    const pulse = 0.5 + 0.5 * Math.sin(ts * 0.006);
+    const activeBase = stepIdx * TICKS_PER_STEP;
+    const litInStep = Math.floor(holdProgress * TICKS_PER_STEP);
+
+    for (let i = 0; i < TOTAL_TICKS; i++) {
+      // Map tick 0 to top (-90 deg) clockwise
+      const angle = (-Math.PI / 2) + (i / TOTAL_TICKS) * Math.PI * 2;
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+
+      const isDone = celebrating || i < activeBase || (i >= activeBase && i < activeBase + litInStep);
+      const isCurrent = !celebrating && i === activeBase + litInStep && det && det.detected;
+      const isInActiveSector = !celebrating && i >= activeBase && i < activeBase + TICKS_PER_STEP;
+
+      const targetVal = isDone ? 1.0 : (isCurrent ? 0.55 + 0.35 * pulse : 0.0);
+      tickState[i] += (targetVal - tickState[i]) * 0.22;
+
+      const len = ringOuterIdle + (ringOuterDone - ringOuterIdle) * tickState[i];
+      const r0 = ringInnerR;
+      const r1 = len;
+
       ctx.beginPath();
-      ctx.ellipse(cx, cy, rx + 5, ry + 5, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * holdProgress);
+      ctx.moveTo(cx + cosA * r0, cy + sinA * r0);
+      ctx.lineTo(cx + cosA * r1, cy + sinA * r1);
+      ctx.lineCap = "round";
+
+      if (celebrating) {
+        ctx.strokeStyle = "#6ccb5f";
+        ctx.lineWidth = 3.2;
+      } else if (isDone) {
+        ctx.strokeStyle = i < activeBase ? "#6ccb5f" : "#60cdff";
+        ctx.lineWidth = 3.2;
+      } else if (isInActiveSector) {
+        ctx.strokeStyle = `rgba(96, 205, 255, ${0.26 + 0.18 * pulse})`;
+        ctx.lineWidth = 2.4;
+      } else {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+        ctx.lineWidth = 2.0;
+      }
       ctx.stroke();
     }
 
-    // Eye-level hairline
-    ctx.strokeStyle = "rgba(96, 205, 255, 0.32)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(cx - rx * 0.85, cy - ry * 0.12);
-    ctx.lineTo(cx + rx * 0.85, cy - ry * 0.12);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // 4. Directional guidance cue OR completion checkmark
+    if (celebrating) {
+      // Soft green tint + crisp checkmark inside circle
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, camR, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(18, 34, 24, 0.45)";
+      ctx.fill();
+      ctx.strokeStyle = "#6ccb5f";
+      ctx.lineWidth = 5.5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, cy + 2);
+      ctx.lineTo(cx - 8, cy + 22);
+      ctx.lineTo(cx + 32, cy - 20);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const step = STEPS[stepIdx] || STEPS[0];
+      const shift = Math.sin(ts * 0.007) * 5;
+      ctx.save();
+      ctx.fillStyle = "#60cdff";
+      ctx.font = "700 22px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (step.dir === "LEFT") {
+        ctx.fillText("←", cx - camR + 24 - shift, cy);
+      } else if (step.dir === "RIGHT") {
+        ctx.fillText("→", cx + camR - 24 + shift, cy);
+      } else if (step.dir === "UP") {
+        ctx.fillText("↑", cx, cy - camR + 24 - shift);
+      } else if (step.dir === "DOWN") {
+        ctx.fillText("↓", cx, cy + camR - 24 + shift);
+      } else {
+        // Subtle center guide crosshair
+        ctx.strokeStyle = "rgba(96, 205, 255, 0.45)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12 + pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
-    // Step instruction banner at top
-    const step = STEPS[stepIdx] || STEPS[0];
-    ctx.fillStyle = "rgba(20, 20, 20, 0.82)";
-    ctx.fillRect(12, 12, W - 24, 34);
-    ctx.strokeStyle = "rgba(96, 205, 255, 0.35)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(12, 12, W - 24, 34);
-
-    ctx.fillStyle = "#ffffff";
+    // 5. Crisp top caption inside canvas
+    const label = celebrating ? "Skan 3D zakończony" : (STEPS[stepIdx]?.title || "");
+    ctx.save();
+    ctx.fillStyle = celebrating ? "#6ccb5f" : "#ffffff";
     ctx.font = "600 13px 'Segoe UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(step.title, cx, 33);
-
-    // Direction cue arrow
-    ctx.fillStyle = "#60cdff";
-    ctx.font = "700 22px 'Segoe UI', sans-serif";
-    if (step.arrow === "LEFT") {
-      ctx.fillText("←", cx - rx - 28, cy + 8);
-    } else if (step.arrow === "RIGHT") {
-      ctx.fillText("→", cx + rx + 28, cy + 8);
-    }
-
-    // Subtle face tracking box when detected
-    if (det && det.detected && det.box) {
-      ctx.strokeStyle = "rgba(108, 203, 95, 0.45)";
-      ctx.lineWidth = 1.2;
-      // Mirrored horizontally to match mirrored video
-      const bx = (1 - det.box.x - det.box.w) * W;
-      const by = det.box.y * H;
-      ctx.strokeRect(bx, by, det.box.w * W, det.box.h * H);
-    }
+    ctx.fillText(label, cx, 18);
     ctx.restore();
   }
 
   function loop(ts) {
     if (!scanning) return;
-    const dt = lastTickMs ? Math.min(0.12, (ts - lastTickMs) / 1000) : 0.033;
+    const dt = lastTickMs ? Math.min(0.1, (ts - lastTickMs) / 1000) : 0.033;
     lastTickMs = ts;
 
     const cv = $("faceScanCanvas");
-    if (cv && videoEl && videoEl.readyState >= 2) {
-      const ctx = cv.getContext("2d");
-      const W = cv.width;
-      const H = cv.height;
+    let det = null;
 
-      // Draw mirrored camera feed
-      ctx.save();
-      ctx.translate(W, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(videoEl, 0, 0, W, H);
-      ctx.restore();
-
-      // Downscale for fast CV
+    if (!celebrating && videoEl && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
       if (!offCanvas) {
         offCanvas = document.createElement("canvas");
-        offCanvas.width = 160;
-        offCanvas.height = 120;
+        offCanvas.width = 140;
+        offCanvas.height = 140;
         offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
       }
-      offCtx.drawImage(videoEl, 0, 0, 160, 120);
-      const imgData = offCtx.getImageData(0, 0, 160, 120);
-      const det = analyzeFrame(imgData, 160, 120);
+      const { sx, sy, side } = getSquareCrop(videoEl.videoWidth, videoEl.videoHeight);
+      offCtx.drawImage(videoEl, sx, sy, side, side, 0, 0, 140, 140);
+      det = analyzeSquareFrame(offCtx.getImageData(0, 0, 140, 140), 140);
 
       if (det.detected) {
         const step = STEPS[stepIdx];
         samples[step.id].push(det);
-        if (samples[step.id].length > 45) samples[step.id].shift();
-        holdProgress = Math.min(1, holdProgress + dt / 1.9);
+        if (samples[step.id].length > 50) samples[step.id].shift();
+        // Smooth ~2.1s hold per angle so user has plenty of time to turn comfortably
+        holdProgress = Math.min(1, holdProgress + dt / 2.1);
         if (holdProgress >= 1) {
           advanceStep(false);
         }
       } else {
-        holdProgress = Math.max(0, holdProgress - dt * 0.6);
+        holdProgress = Math.max(0, holdProgress - dt * 0.5);
       }
+    } else if (celebrating && ts - celebrateStartMs > 1500) {
+      stopCamera(false);
+      return;
+    }
 
-      drawOverlay(ctx, W, H, det);
+    if (cv) {
+      drawFaceIdRing(cv.getContext("2d"), cv.width, cv.height, ts, det);
     }
 
     rafId = requestAnimationFrame(loop);
@@ -413,14 +477,14 @@
   async function startCameraScan() {
     if (scanning) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus("Twoja przeglądarka lub urządzenie nie udostępnia kamery (wymagane getUserMedia).");
+      setStatus("Urządzenie nie udostępnia kamery (wymagane getUserMedia).");
       return;
     }
 
     try {
-      setStatus("Uruchamianie kamery...");
+      setStatus("Uruchamianie kamery przedniej...");
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 720 } },
         audio: false,
       });
 
@@ -433,19 +497,18 @@
       await videoEl.play();
 
       scanning = true;
+      celebrating = false;
       stepIdx = 0;
       holdProgress = 0;
       lastTickMs = 0;
-      samples = { front: [], left: [], right: [] };
+      tickState.fill(0);
+      samples = { front: [], left: [], right: [], up: [], down: [] };
 
       const wrap = $("faceScanPreviewWrap");
-      if (wrap) wrap.style.display = "block";
-      const startBtn = $("faceScanStartBtn");
-      const stopBtn = $("faceScanStopBtn");
-      const nextBtn = $("faceScanCaptureNowBtn");
-      if (startBtn) startBtn.disabled = true;
-      if (stopBtn) stopBtn.disabled = false;
-      if (nextBtn) nextBtn.style.display = "inline-flex";
+      if (wrap) wrap.style.display = "flex";
+      if ($("faceScanStartBtn")) $("faceScanStartBtn").disabled = true;
+      if ($("faceScanStopBtn")) $("faceScanStopBtn").disabled = false;
+      if ($("faceScanCaptureNowBtn")) $("faceScanCaptureNowBtn").style.display = "inline-flex";
 
       updateStepPills();
       setStatus(`${STEPS[0].title} — ${STEPS[0].hint}`);
@@ -458,6 +521,7 @@
 
   function stopCamera(resetMsg = true) {
     scanning = false;
+    celebrating = false;
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -471,12 +535,9 @@
     }
     const wrap = $("faceScanPreviewWrap");
     if (wrap) wrap.style.display = "none";
-    const startBtn = $("faceScanStartBtn");
-    const stopBtn = $("faceScanStopBtn");
-    const nextBtn = $("faceScanCaptureNowBtn");
-    if (startBtn) startBtn.disabled = false;
-    if (stopBtn) stopBtn.disabled = true;
-    if (nextBtn) nextBtn.style.display = "none";
+    if ($("faceScanStartBtn")) $("faceScanStartBtn").disabled = false;
+    if ($("faceScanStopBtn")) $("faceScanStopBtn").disabled = true;
+    if ($("faceScanCaptureNowBtn")) $("faceScanCaptureNowBtn").style.display = "none";
     if (resetMsg) setStatus("Skanowanie zatrzymane. Kliknij „Rozpocznij skan kamerą”, aby zeskanować głowę i uszy.");
   }
 
@@ -484,10 +545,9 @@
     $("faceScanStartBtn")?.addEventListener("click", startCameraScan);
     $("faceScanStopBtn")?.addEventListener("click", () => stopCamera(true));
     $("faceScanCaptureNowBtn")?.addEventListener("click", () => {
-      if (scanning) advanceStep(true);
+      if (scanning && !celebrating) advanceStep(true);
     });
 
-    // Show previously scanned measurements if present in localStorage
     try {
       const raw = localStorage.getItem("myatmos_ear_profile");
       if (raw) {

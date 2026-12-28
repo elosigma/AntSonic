@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>AntSonic 3D</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/style.css?v=3.1" />
@@ -90,7 +90,7 @@
 
       <div class="sidebar-footer">
         <div>Silnik audio: oadec / AC-3</div>
-        <div id="sidebarVersionLabel" style="font-family:var(--font-mono);">v2.2.0 • localhost:8800</div>
+        <div id="sidebarVersionLabel" style="font-family:var(--font-mono);">v2.2.1 • localhost:8800</div>
       </div>
     </aside>
 
@@ -657,13 +657,15 @@
           <p class="hint" id="faceScanStatus" style="margin-top:0;">Obróć głowę w 3 prostych krokach przed zwykłą kamerą (PC lub telefon), aby obliczyć rozstaw uszu (ITD), głębokość głowy i spersonalizowane pasmo HRTF 3D. Obraz jest przetwarzany w 100% lokalnie.</p>
 
           <div class="face-step-pills">
-            <span class="face-step-pill">1. Patrz prosto</span>
-            <span class="face-step-pill">2. Obrót w lewo</span>
-            <span class="face-step-pill">3. Obrót w prawo</span>
+            <span class="face-step-pill">1. Prosto</span>
+            <span class="face-step-pill">2. Lewo</span>
+            <span class="face-step-pill">3. Prawo</span>
+            <span class="face-step-pill">4. Góra</span>
+            <span class="face-step-pill">5. Dół</span>
           </div>
 
           <div id="faceScanPreviewWrap" class="face-scan-preview" style="display:none;">
-            <canvas id="faceScanCanvas" width="480" height="360"></canvas>
+            <canvas id="faceScanCanvas" width="380" height="380"></canvas>
           </div>
 
           <div id="faceScanResult" class="face-metrics-grid" style="display:none;"></div>

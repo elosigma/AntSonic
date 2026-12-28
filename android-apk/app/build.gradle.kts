@@ -11,8 +11,8 @@ android {
         applicationId = "pl.myatmos.remote"
         minSdk = 24
         targetSdk = 34
-        versionCode = 10
-        versionName = "2.8.0-facescan"
+        versionCode = 11
+        versionName = "2.9.0-s26-ultra"
     }
 
     androidResources {
