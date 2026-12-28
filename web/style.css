@@ -1300,6 +1300,13 @@ details.room-drawer summary::-webkit-details-marker {
     min-width: 0;
   }
 
+  #gdFolderUrlInput,
+  #pcServerUrlInput,
+  #updManifestUrlInput {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+
   .mixer-views,
   .mixer-room-dims,
   .mixer-sliders-grid,

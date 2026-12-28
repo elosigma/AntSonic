@@ -317,6 +317,15 @@
       }
     } catch (_) {
       if (pill) pill.textContent = "Tryb mobilny (APK)";
+      const syncBtn = document.getElementById("gdSyncNowBtn");
+      if (syncBtn && window.MyAtmosAndroid) {
+        syncBtn.textContent = "Wczytaj filmy z Dysku Google";
+      }
+      if (status && window.MyAtmosAndroid) {
+        status.textContent = "Wklej link do folderu na Dysku Google (udostępniony: Każdy mający link) — aplikacja odtworzy filmy 5.1.2 prosto z chmury lub pozwoli je pobrać.";
+      }
+      const updPill = document.getElementById("updStatusPill");
+      if (updPill && window.MyAtmosAndroid) updPill.textContent = "APK v3.0.0";
     }
   }
 
@@ -324,6 +333,27 @@
     const btn = document.getElementById("gdSyncNowBtn");
     const status = document.getElementById("gdStatusText");
     if (btn) btn.disabled = true;
+
+    // Android APK mode: load & list movies directly from the pasted Google Drive folder!
+    if (window.MyAtmosAndroid && typeof window.refreshAndroidGdriveLibrary === "function") {
+      const folderUrl = (document.getElementById("gdFolderUrlInput")?.value || localStorage.getItem("myatmos_gdrive_url") || "").trim();
+      if (folderUrl) localStorage.setItem("myatmos_gdrive_url", folderUrl);
+      if (status) status.textContent = "Łączenie z folderem na Dysku Google i wczytywanie listy plików...";
+      try {
+        const res = await window.refreshAndroidGdriveLibrary(folderUrl);
+        if (status) {
+          status.textContent = res.count > 0
+            ? `Połączono z Dyskiem Google! Znaleziono ${res.count} plików — są już gotowe w zakładce Filmy (Odtwórz 5.1.2 lub Pobierz).`
+            : "Połączono z folderem, ale nie znaleziono w nim plików (.myatmos / MP4 / MKV).";
+        }
+      } catch (err) {
+        if (status) status.textContent = `Nie udało się odczytać folderu Google Drive: ${err.message}`;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+      return;
+    }
+
     if (status) status.textContent = "Synchronizowanie filmów z biblioteki na Dysk Google (H:\\Mój dysk\\MyAtmos\\Filmy)...";
     try {
       const res = await fetch("/api/gdrive/sync", { method: "POST" });
@@ -346,6 +376,20 @@
     const status = document.getElementById("gdStatusText");
     const url = (urlInput?.value || "").trim();
     localStorage.setItem("myatmos_gdrive_url", url);
+    if (window.MyAtmosAndroid && typeof window.refreshAndroidGdriveLibrary === "function") {
+      if (status) status.textContent = "Zapisano link. Pobieranie listy plików z Dysku Google...";
+      try {
+        const res = await window.refreshAndroidGdriveLibrary(url);
+        if (status) {
+          status.textContent = res.count > 0
+            ? `Zapisano link! Wczytano ${res.count} plików z Dysku Google — przejdź do zakładki Filmy, aby odtworzyć lub pobrać.`
+            : "Zapisano link. Folder jest pusty albo nie ma udostępniania „Każdy mający link”.";
+        }
+      } catch (err) {
+        if (status) status.textContent = `Zapisano link, ale błąd odczytu folderu: ${err.message}`;
+      }
+      return;
+    }
     try {
       const res = await fetch("/api/gdrive/config", {
         method: "POST",

@@ -11,8 +11,8 @@ android {
         applicationId = "pl.myatmos.remote"
         minSdk = 24
         targetSdk = 34
-        versionCode = 11
-        versionName = "2.9.0-s26-ultra"
+        versionCode = 12
+        versionName = "3.0.0-gdrive-stream"
     }
 
     androidResources {

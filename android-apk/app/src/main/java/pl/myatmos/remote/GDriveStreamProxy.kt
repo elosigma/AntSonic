@@ -183,19 +183,28 @@ class GDriveStreamProxy(private val cacheRoot: File) {
         var entries = fetchEmbeddedFolderEntries(rootId)
         val filmySub = entries.firstOrNull { it.second.equals("Filmy", ignoreCase = true) }
         if (filmySub != null) {
-            entries = fetchEmbeddedFolderEntries(filmySub.first)
+            val subEntries = fetchEmbeddedFolderEntries(filmySub.first)
+            if (subEntries.isNotEmpty()) {
+                entries = subEntries + entries.filter { !it.second.equals("Filmy", ignoreCase = true) }
+            }
         }
+        val mediaExts = listOf(".myatmos", ".mp4", ".mkv", ".m4a", ".mp3", ".wav", ".flac")
         val arr = JSONArray()
         for ((id, name) in entries) {
-            if (!name.lowercase().endsWith(".myatmos")) continue
+            val lower = name.lowercase()
+            if (mediaExts.none { lower.endsWith(it) }) continue
+            val isMyAtmos = lower.endsWith(".myatmos")
             val obj = JSONObject()
             obj.put("id", id)
             obj.put("filename", name)
-            obj.put("title", name.removeSuffix(".myatmos"))
+            obj.put("title", name.substringBeforeLast('.'))
+            obj.put("isMyAtmos", isMyAtmos)
+            obj.put("downloadUrl", downloadUrl(id))
             arr.put(obj)
         }
         val root = JSONObject()
         root.put("ok", true)
+        root.put("folderId", rootId)
         root.put("movies", arr)
         writeJson(out, 200, root.toString())
     }

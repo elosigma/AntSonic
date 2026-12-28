@@ -90,6 +90,18 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(object {
             @JavascriptInterface
             fun getProxyUrl(): String = "http://127.0.0.1:${proxy.port}"
+
+            @JavascriptInterface
+            fun downloadFromDrive(url: String, filename: String): Boolean {
+                return try {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    true
+                } catch (_: Exception) {
+                    false
+                }
+            }
         }, "MyAtmosAndroid")
         webView.settings.apply {
             javaScriptEnabled = true

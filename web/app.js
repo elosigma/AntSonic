@@ -609,6 +609,46 @@ async function loadFromLocalFile(file) {
   }
 }
 
+function getAndroidGdriveProxyUrl() {
+  try {
+    if (window.MyAtmosAndroid && typeof window.MyAtmosAndroid.getProxyUrl === "function") {
+      return String(window.MyAtmosAndroid.getProxyUrl() || "").replace(/\/+$/, "");
+    }
+  } catch (_) {}
+  return "";
+}
+
+async function loadFromGdriveProxy(fileId, filename) {
+  const proxyBase = getAndroidGdriveProxyUrl();
+  if (!proxyBase) return;
+  try {
+    stopLiveStream(true);
+    state.loadedFilename = filename;
+    window._antsonicCurrentMovie = filename;
+    const npTitle = document.getElementById("playerNowPlayingTitle");
+    if (npTitle) npTitle.textContent = filename.replace(/\.myatmos$/i, "").replace(/[._]+/g, " ");
+    els.statusText.textContent = `Łączenie z Dyskiem Google: ${filename}...`;
+    const res = await fetch(`${proxyBase}/gdrive/open/${encodeURIComponent(fileId)}`);
+    const data = await res.json();
+    if (!res.ok || !data.ok || !data.manifest) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    const manifest = data.manifest;
+    const base = `${proxyBase}/gdrive/media/${encodeURIComponent(fileId)}`;
+    const urls = {
+      video: manifest.hasVideo ? `${base}/video.mp4` : null,
+      front: `${base}/${manifest.stems.front}`,
+      center_lfe: `${base}/${manifest.stems.center_lfe}`,
+      surround: `${base}/${manifest.stems.surround}`,
+      height: `${base}/${manifest.stems.height}`,
+    };
+    await loadPackageUrls(manifest, urls);
+    els.statusText.textContent = `Gotowe (Dysk Google 5.1.2): ${filename} (${data.totalSizeMB} MB) — kliknij Odtwórz.`;
+  } catch (err) {
+    els.statusText.textContent = `Błąd ładowania z Dysku Google: ${err.message}`;
+  }
+}
+
 async function loadFromServer(filename) {
   try {
     stopLiveStream(true);
@@ -1449,7 +1489,94 @@ async function compressLibraryItem(filename) {
   }
 }
 
+async function refreshAndroidGdriveLibrary(folderOverride = "") {
+  const proxyBase = getAndroidGdriveProxyUrl();
+  if (!proxyBase) return { ok: false, count: 0 };
+  const folderUrl = (folderOverride || localStorage.getItem("myatmos_gdrive_url") || "").trim();
+  const q = folderUrl ? `?folder=${encodeURIComponent(folderUrl)}` : "";
+  const res = await fetch(`${proxyBase}/gdrive/list${q}`);
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || `HTTP ${res.status}`);
+  }
+  const items = data.movies || [];
+  if (!items.length) {
+    els.libraryList.innerHTML = `<div class="hint">Brak filmów (.myatmos / MP4 / MKV) w tym folderze Dysku Google. Upewnij się, że folder ma udostępnianie „Każdy mający link”.</div>`;
+    return { ok: true, count: 0 };
+  }
+  els.libraryList.innerHTML = "";
+  els.libraryList.classList.add("nf-grid");
+  for (const item of items) {
+    const card = document.createElement("div");
+    card.className = "nf-card";
+    const displayTitle = (item.title || item.filename || "").replace(/[._]+/g, " ");
+    const isAtmos = item.isMyAtmos !== false && String(item.filename || "").toLowerCase().endsWith(".myatmos");
+    const badgeTxt = isAtmos ? "Dysk Google • 5.1.2" : "Dysk Google • Plik";
+    card.innerHTML = `
+      <div class="nf-thumb-wrap">
+        <div class="nf-thumb-fallback">${isAtmos ? "5.1.2" : "MEDIA"}</div>
+        <span class="nf-badge">${badgeTxt}</span>
+        <div class="nf-play-overlay"><span class="nf-play-circle">▶</span></div>
+      </div>
+      <div class="nf-card-body">
+        <div class="nf-card-title" title="${escapeHtml(item.filename)}">${escapeHtml(displayTitle)}</div>
+        <div class="nf-card-meta">
+          <span>${isAtmos ? "Stream 5.1.2" : "Do pobrania"}</span>
+          <div class="nf-card-actions">
+            <button type="button" class="dl-gd-btn nf-mini-btn">Pobierz</button>
+            ${isAtmos ? `<button type="button" class="primary play-gd-btn nf-mini-btn">▶ Graj</button>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+    const playAction = () => {
+      if (isAtmos) {
+        loadFromGdriveProxy(item.id, item.filename);
+      } else if (item.downloadUrl) {
+        if (window.MyAtmosAndroid && typeof window.MyAtmosAndroid.downloadFromDrive === "function") {
+          window.MyAtmosAndroid.downloadFromDrive(item.downloadUrl, item.filename);
+        } else {
+          window.open(item.downloadUrl, "_blank", "noopener");
+        }
+      }
+    };
+    card.querySelector(".nf-thumb-wrap").addEventListener("click", playAction);
+    const playBtn = card.querySelector(".play-gd-btn");
+    if (playBtn) {
+      playBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        playAction();
+      });
+    }
+    const dlBtn = card.querySelector(".dl-gd-btn");
+    if (dlBtn) {
+      dlBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (item.downloadUrl) {
+          if (window.MyAtmosAndroid && typeof window.MyAtmosAndroid.downloadFromDrive === "function") {
+            window.MyAtmosAndroid.downloadFromDrive(item.downloadUrl, item.filename);
+          } else {
+            window.open(item.downloadUrl, "_blank", "noopener");
+          }
+        }
+      });
+    }
+    els.libraryList.appendChild(card);
+  }
+  return { ok: true, count: items.length };
+}
+window.refreshAndroidGdriveLibrary = refreshAndroidGdriveLibrary;
+
 async function refreshLibrary() {
+  if (getAndroidGdriveProxyUrl()) {
+    try {
+      await refreshAndroidGdriveLibrary();
+      return;
+    } catch (err) {
+      els.libraryList.innerHTML = `<div class="hint">Dysk Google: ${escapeHtml(err.message)}. Wklej link do udostępnionego folderu w <strong>Ustawienia → Chmura</strong> albo użyj „Otwórz .myatmos...”.</div>`;
+      return;
+    }
+  }
   try {
     const res = await fetch("/api/library");
     if (!res.ok) throw new Error();
