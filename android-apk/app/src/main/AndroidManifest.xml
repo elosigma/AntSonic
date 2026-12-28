@@ -4,7 +4,9 @@
 
     <application
         android:allowBackup="true"
-        android:label="MyAtmos 3D"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="AntSonic 3D"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.AppCompat.NoActionBar">
         <activity

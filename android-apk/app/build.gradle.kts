@@ -11,8 +11,8 @@ android {
         applicationId = "pl.myatmos.remote"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "2.6-live-mixer"
+        versionCode = 9
+        versionName = "2.7.0-antsonic"
     }
 
     androidResources {

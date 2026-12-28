@@ -191,7 +191,7 @@
   async function refreshAddonsStore() {
     try {
       const r = await fetch("/api/addons");
-      if (!r.ok) return;
+      if (!r.ok) throw new Error("offline");
       const d = await r.json();
       cachedAddons = d.addons || [];
       applyAddonVisibility(cachedAddons);
@@ -200,7 +200,16 @@
         if (pollTimer) clearTimeout(pollTimer);
         pollTimer = setTimeout(refreshAddonsStore, 500);
       }
-    } catch (_) {}
+    } catch (_) {
+      // Offline Android APK mode: enable client-side WebAudio/Gyro built-ins automatically
+      if (window.MyAtmosAndroid || location.protocol === "file:" || location.hostname === "appassets.androidplatform.net") {
+        applyAddonVisibility([
+          { id: "autoeq", kind: "builtin", enabled: true, installed: true },
+          { id: "headtracking", kind: "builtin", enabled: true, installed: true },
+          { id: "visualizer", kind: "builtin", enabled: true, installed: true },
+        ]);
+      }
+    }
   }
 
   function bindShazamButton() {
