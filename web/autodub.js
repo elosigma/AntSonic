@@ -134,6 +134,20 @@
     const btn = kind === "movie" ? els.pickMovieBtn : els.pickDubBtn;
     btn.disabled = true;
     try {
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.pick_movie_file === "function") {
+        const picked = await window.pywebview.api.pick_movie_file();
+        if (picked && picked.cancelled) return;
+        if (picked && picked.ok && picked.path) {
+          if (kind === "movie") {
+            els.moviePath.value = picked.path;
+            await inspectTypedPath(els.moviePath, els.movieMeta, true);
+          } else {
+            els.dubPath.value = picked.path;
+            await inspectTypedPath(els.dubPath, els.dubMeta, false);
+          }
+          return;
+        }
+      }
       const res = await fetch(`${API_BASE}/pick-file?kind=${encodeURIComponent(kind)}`, { method: "POST" });
       const data = await res.json();
       if (data.ok && data.media) {

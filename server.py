@@ -1121,7 +1121,12 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 headers["Content-Type"] = ctype
 
         req = urllib.request.Request(target_url, data=body_bytes, headers=headers, method=method)
-        timeout_sec = 300.0 if clean_sub in ("pick-file", "upload-temp") else (90.0 if clean_sub == "auto-analyze" else 25.0)
+        if clean_sub in ("pick-file", "upload-temp", "auto-analyze"):
+            timeout_sec = 600.0
+        elif clean_sub in ("inspect-path", "start"):
+            timeout_sec = 120.0
+        else:
+            timeout_sec = 30.0
         try:
             with _LOCAL_HTTP_OPENER.open(req, timeout=timeout_sec) as resp:
                 resp_data = resp.read()
