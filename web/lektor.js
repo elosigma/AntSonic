@@ -579,6 +579,15 @@
 
   async function pickVideo() {
     try {
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.pick_movie_file === "function") {
+        const picked = await window.pywebview.api.pick_movie_file();
+        if (picked && picked.cancelled) return;
+        if (picked && picked.ok && picked.path && $("lkInputPath")) {
+          $("lkInputPath").value = picked.path;
+          await probeSelectedVideo();
+          return;
+        }
+      }
       const res = await apiJson("/dialog/pick-video", { method: "POST" });
       if (res && res.path && $("lkInputPath")) {
         $("lkInputPath").value = res.path;
@@ -586,6 +595,25 @@
       }
     } catch (err) {
       showBanner(`Nie udało się otworzyć okna wyboru pliku: ${err.message}`, true);
+    }
+  }
+
+  async function pickSubtitle() {
+    try {
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.pick_subtitle_file === "function") {
+        const picked = await window.pywebview.api.pick_subtitle_file();
+        if (picked && picked.cancelled) return;
+        if (picked && picked.ok && picked.path && $("lkSubtitlePath")) {
+          $("lkSubtitlePath").value = picked.path;
+          return;
+        }
+      }
+      const res = await apiJson("/dialog/pick-subtitle", { method: "POST" });
+      if (res && res.path && $("lkSubtitlePath")) {
+        $("lkSubtitlePath").value = res.path;
+      }
+    } catch (err) {
+      showBanner(`Nie udało się wybrać pliku napisów: ${err.message}`, true);
     }
   }
 
@@ -625,12 +653,16 @@
         });
       } catch (_) {}
     }
+    const subPath = ($("lkSubtitlePath")?.value || "").trim() || null;
+    const subIsPl = $("lkSubtitleIsPolish") ? !!$("lkSubtitleIsPolish").checked : true;
     const payload = {
       video_path: inputPath,
       voice_id: $("lkVoiceSelect")?.value || "lektor_kino_1",
       audio_stream_index: parseInt($("lkAudioStreamSelect")?.value || "0", 10) || 0,
       source_lang: $("lkLanguageSelect")?.value || "auto",
       output_dir: ($("lkOutputDir")?.value || "").trim() || null,
+      subtitle_path: subPath,
+      subtitle_is_polish: subIsPl,
     };
     try {
       const job = await apiJson("/jobs", {
@@ -708,6 +740,10 @@
 
     $("lkRefreshBtn")?.addEventListener("click", () => initLektorNative(true));
     $("lkPickVideoBtn")?.addEventListener("click", pickVideo);
+    $("lkPickSubtitleBtn")?.addEventListener("click", pickSubtitle);
+    $("lkClearSubtitleBtn")?.addEventListener("click", () => {
+      if ($("lkSubtitlePath")) $("lkSubtitlePath").value = "";
+    });
     $("lkProbeBtn")?.addEventListener("click", probeSelectedVideo);
     $("lkPickOutputBtn")?.addEventListener("click", pickOutputFolder);
     $("lkStartBtn")?.addEventListener("click", startJob);

@@ -19,9 +19,15 @@ from pathlib import Path
 BUILDER_DIR = Path(__file__).resolve().parent
 ROOT = BUILDER_DIR.parent
 DESKTOP = Path.home() / "Desktop"
-GDRIVE_DIR = Path(r"H:\Mój dysk\MyAtmos")
+GDRIVE_DIR = next(
+    (p for p in (Path(r"H:\Mój dysk\MyAtmos"), Path(r"G:\Mój dysk\MyAtmos")) if p.parent.is_dir()),
+    Path(r"G:\Mój dysk\MyAtmos"),
+)
 EXTERNAL_SDK_ROOT = Path.home() / ".myatmos-sdk"
-JDK17_DEFAULT = Path(r"C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot")
+JDK17_CANDIDATES = (
+    EXTERNAL_SDK_ROOT / "jdk-17",
+    Path(r"C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot"),
+)
 
 
 def find_sdk_and_gradle() -> tuple[Path, Path]:
@@ -65,8 +71,9 @@ def main() -> None:
     subprocess.run([sys.executable, str(BUILDER_DIR / "prep_apk_assets.py")], cwd=str(ROOT), check=True)
 
     env = os.environ.copy()
-    if JDK17_DEFAULT.is_dir():
-        env["JAVA_HOME"] = str(JDK17_DEFAULT)
+    jdk17 = next((p for p in JDK17_CANDIDATES if p.is_dir()), None)
+    if jdk17 is not None:
+        env["JAVA_HOME"] = str(jdk17)
     env["ANDROID_HOME"] = str(sdk_dir)
     env["ANDROID_SDK_ROOT"] = str(sdk_dir)
 

@@ -1,6 +1,17 @@
 /* MyAtmos OS v2 — 7-Tab Navigation (incl. Konwertowanie 8ch, AutoDub Studio & Lektor AI), Windows Multi-Monitor & Remote QR */
 
 (function () {
+  // Distinguish PC desktop version vs phone/mobile web-app version right at startup!
+  function syncDeviceLayoutMode() {
+    const isApk = !!window.MyAtmosAndroid;
+    const isSmallScreen = window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
+    const isMobileUa = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
+    document.body.classList.toggle("apk-mode", isApk);
+    document.body.classList.toggle("mobile-app-mode", isApk || isSmallScreen || isMobileUa);
+  }
+  syncDeviceLayoutMode();
+  window.addEventListener("resize", syncDeviceLayoutMode);
+
   const pages = {
     player: document.getElementById("v2PagePlayer"),
     music: document.getElementById("v2PageMusic"),
@@ -72,9 +83,6 @@
       btn.classList.toggle("active", match);
     });
 
-    const mixerPanel = document.getElementById("mixerPanel");
-    if (mixerPanel) mixerPanel.style.display = "block";
-
     if (tabName !== "music" && typeof window.hideEmbeddedMusicBrowser === "function") {
       window.hideEmbeddedMusicBrowser();
     }
@@ -118,10 +126,16 @@
   }
 
   document.querySelectorAll(".v2-nav-btn").forEach((btn) => {
-    btn.addEventListener("click", () => activateV2Tab(btn.dataset.v2Tab));
+    btn.addEventListener("click", () => {
+      if (btn.classList.contains("feature-locked") || btn.disabled) return;
+      activateV2Tab(btn.dataset.v2Tab);
+    });
   });
   document.querySelectorAll("[data-hub-open]").forEach((btn) => {
-    btn.addEventListener("click", () => activateV2Tab(btn.dataset.hubOpen));
+    btn.addEventListener("click", () => {
+      if (btn.classList.contains("feature-locked") || btn.disabled) return;
+      activateV2Tab(btn.dataset.hubOpen);
+    });
   });
   document.querySelectorAll("[data-hub-back]").forEach((btn) => {
     btn.addEventListener("click", () => activateV2Tab(btn.dataset.hubBack));
@@ -155,6 +169,7 @@
   };
   document.querySelectorAll(".settings-subtab").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (btn.classList.contains("feature-locked") || btn.disabled) return;
       const target = btn.dataset.setPane;
       document.querySelectorAll(".settings-subtab").forEach((b) => b.classList.toggle("active", b === btn));
       Object.entries(settingsPanes).forEach(([k, el]) => {
@@ -325,7 +340,7 @@
         status.textContent = "Wklej link do folderu na Dysku Google (udostępniony: Każdy mający link) — aplikacja odtworzy filmy 5.1.2 prosto z chmury lub pozwoli je pobrać.";
       }
       const updPill = document.getElementById("updStatusPill");
-      if (updPill && window.MyAtmosAndroid) updPill.textContent = "APK v3.0.0";
+      if (updPill && window.MyAtmosAndroid) updPill.textContent = "APK v4.0.0";
     }
   }
 

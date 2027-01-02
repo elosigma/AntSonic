@@ -2587,3 +2587,234 @@ body.music-browser-active #v2PageMusic.active-page {
   color: var(--text);
   background: var(--bg-hover);
 }
+
+/* ---- Live 4-Stem Instrument Separator & Android APK Music Controls (Fluent 2 Mica Dark) ---- */
+body.apk-mode .desktop-only-btn {
+  display: none !important;
+}
+body.apk-mode .apk-only-btn {
+  display: inline-flex !important;
+}
+.stems-drawer {
+  background: #242424;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+.stems-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.stems-drawer-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.stems-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+.stem-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stem-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.stem-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.stem-name small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.stem-val {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
+}
+.stem-card input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+.stem-ms-btn {
+  padding: 2px 6px !important;
+  min-width: 22px;
+  font-size: 10.5px !important;
+  font-family: var(--font-mono);
+  background: #2b2b2b;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  border-radius: 4px;
+}
+.stem-ms-btn.is-muted {
+  background: rgba(255, 153, 164, 0.22);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.stem-ms-btn.is-solo {
+  background: rgba(96, 205, 255, 0.22);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.stem-meter-track {
+  height: 5px;
+  background: #141414;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.stem-meter-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 45ms linear;
+}
+.stem-distance-row {
+  margin-top: 8px;
+  padding: 7px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+@media (max-width: 820px) {
+  body.music-browser-active .main-area {
+    padding: 4px 6px !important;
+  }
+  .music-browser-card {
+    padding: 6px;
+  }
+  .music-browser-viewport {
+    min-height: 240px;
+  }
+  .stems-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+/* ---- Native Phone-App Mode (Android APK + Mobile Web: clean phone app, zero desktop browser chrome!) ---- */
+body.mobile-app-mode .ide-statusbar {
+  display: none !important;
+}
+body.mobile-app-mode .browser-chrome-only,
+body.apk-mode .browser-chrome-only {
+  display: none !important;
+}
+body.mobile-app-mode .music-desktop-title {
+  display: none !important;
+}
+body.mobile-app-mode.music-browser-active .main-area,
+body.apk-mode.music-browser-active .main-area {
+  padding: 0 !important;
+}
+body.mobile-app-mode.music-browser-active #v2PageMusic.active-page,
+body.apk-mode.music-browser-active #v2PageMusic.active-page {
+  gap: 0 !important;
+}
+body.mobile-app-mode.music-browser-active .topbar,
+body.apk-mode.music-browser-active .topbar {
+  display: none !important;
+}
+body.mobile-app-mode.music-browser-active .music-topbar,
+body.apk-mode.music-browser-active .music-topbar {
+  display: none !important;
+}
+body.mobile-app-mode.music-browser-active .workbench,
+body.apk-mode.music-browser-active .workbench {
+  grid-template-rows: auto 0px 1fr auto !important;
+}
+body.mobile-app-mode .music-topbar,
+body.apk-mode .music-topbar {
+  padding: 6px 10px 4px;
+  background: #1c1c1c;
+  border-bottom: 1px solid var(--border);
+}
+body.mobile-app-mode .music-browser-card,
+body.apk-mode .music-browser-card {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: #141414;
+}
+body.mobile-app-mode .music-browser-toolbar,
+body.apk-mode .music-browser-toolbar {
+  padding: 6px 8px;
+  margin: 0;
+  background: #1c1c1c;
+  border-bottom: 1px solid var(--border);
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+body.mobile-app-mode .music-browser-toolbar button,
+body.apk-mode .music-browser-toolbar button {
+  padding: 5px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+body.mobile-app-mode .music-browser-viewport,
+body.apk-mode .music-browser-viewport {
+  border: none;
+  border-radius: 0;
+  min-height: 300px;
+}
+body.mobile-app-mode .stems-drawer,
+body.apk-mode .stems-drawer {
+  margin: 0;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  padding: 8px 10px;
+}
+
+/* ---- Context-Aware Grayed-Out / Locked Features (Fluent 2 disabled state) ---- */
+.feature-locked {
+  opacity: 0.40 !important;
+  filter: grayscale(0.85);
+  cursor: not-allowed !important;
+}
+.card.feature-locked {
+  pointer-events: none;
+}
+button.feature-locked,
+select.feature-locked,
+input.feature-locked {
+  cursor: not-allowed !important;
+}
+
+.speaker-grid button.is-pinging {
+  background: var(--accent) !important;
+  color: #07131a !important;
+  border-color: var(--accent) !important;
+  font-weight: 600;
+}
+
+body.apk-mode .desktop-only-block {
+  display: none !important;
+}

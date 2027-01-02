@@ -263,26 +263,68 @@ class DesktopBridge:
             return {"ok": False, "error": str(e)}
 
 
+    def _pick_file_winforms_ps(self, title: str, filter_str: str) -> dict:
+        """Bulletproof Windows OpenFileDialog fallback (UTF-8 safe, immune to pywebview API changes)."""
+        ps = (
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+            "Add-Type -AssemblyName System.Windows.Forms; "
+            "$f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $f.StartPosition = 'CenterScreen'; "
+            "$f.ShowInTaskbar = $false; $f.Opacity = 0; $f.Show(); $f.Activate(); "
+            "$d = New-Object System.Windows.Forms.OpenFileDialog; "
+            f"$d.Title = '{title}'; "
+            f"$d.Filter = '{filter_str}'; "
+            "if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.FileName) }; "
+            "$f.Close(); $f.Dispose()"
+        )
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-STA", "-Command", ps],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            creationflags=CREATE_NO_WINDOW,
+        )
+        chosen = (res.stdout or "").strip()
+        if not chosen:
+            return {"ok": False, "cancelled": True}
+        return {"ok": True, "path": chosen}
+
     def pick_movie_file(self) -> dict:
         """Open a native Windows file picker attached directly to the main AntSonic window (always on top)."""
-        if self._window is None:
-            return {"ok": False, "error": "Okno aplikacji nie jest gotowe."}
+        self.ensure_server_running()
+        file_types = (
+            "Filmy i audio (*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.thd;*.m4a;*.wav;*.flac)",
+            "Wszystkie pliki (*.*)",
+        )
+        if self._window is not None:
+            try:
+                if hasattr(webview, "FileDialog") and hasattr(webview.FileDialog, "OPEN"):
+                    dialog_type = webview.FileDialog.OPEN
+                else:
+                    dialog_type = getattr(webview, "OPEN_DIALOG", 10)
+                res = self._window.create_file_dialog(
+                    dialog_type,
+                    allow_multiple=False,
+                    file_types=file_types,
+                )
+                if not res:
+                    return {"ok": False, "cancelled": True}
+                chosen = res[0] if isinstance(res, (list, tuple)) else str(res)
+                return {"ok": True, "path": str(chosen)}
+            except Exception:
+                pass
         try:
-            self.ensure_server_running()
-            file_types = (
-                "Filmy i audio (*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.thd;*.m4a;*.wav;*.flac)",
-                "Wszystkie pliki (*.*)",
+            return self._pick_file_winforms_ps(
+                "Wybierz film (MKV / MP4 / Dolby Atmos)",
+                "Filmy i audio|*.mkv;*.mp4;*.mov;*.m4v;*.eac3;*.ec3;*.ac3;*.thd;*.m4a;*.wav;*.flac|Wszystkie pliki|*.*",
             )
-            dialog_type = getattr(getattr(webview, "FileDialog", None), "OPEN", webview.OPEN_DIALOG)
-            res = self._window.create_file_dialog(
-                dialog_type,
-                allow_multiple=False,
-                file_types=file_types,
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+    def pick_subtitle_file(self) -> dict:
+        """Open a native Windows file picker for ready subtitle files (.srt, .vtt, .ass)."""
+        try:
+            return self._pick_file_winforms_ps(
+                "Wybierz gotowe napisy (.srt / .vtt / .ass)",
+                "Pliki napisów|*.srt;*.vtt;*.ass;*.ssa|Wszystkie pliki|*.*",
             )
-            if not res:
-                return {"ok": False, "cancelled": True}
-            chosen = res[0] if isinstance(res, (list, tuple)) else str(res)
-            return {"ok": True, "path": str(chosen)}
         except Exception as e:
             return {"ok": False, "error": str(e)}
 
@@ -340,6 +382,11 @@ class DesktopBridge:
 
 
 def main():
+    # Enable full 5.1 / 7.1 discrete channel output in Edge WebView2 (PlayReady E-AC-3 5.1!)
+    cur_args = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "")
+    if "--try-supported-channel-layouts" not in cur_args:
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (cur_args + " --try-supported-channel-layouts").strip()
+
     app_dir = find_app_dir()
     server_proc = None
     log_handle = None

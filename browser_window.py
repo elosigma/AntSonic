@@ -21,6 +21,11 @@ def get_profile_dir() -> str:
 
 
 def main():
+    # Enable full 5.1 / 7.1 discrete channel output in Edge WebView2 (PlayReady E-AC-3 5.1!)
+    cur_args = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "")
+    if "--try-supported-channel-layouts" not in cur_args:
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (cur_args + " --try-supported-channel-layouts").strip()
+
     url = sys.argv[1] if len(sys.argv) > 1 else "https://www.youtube.com"
     title = sys.argv[2] if len(sys.argv) > 2 else "AntSonic Browser — YouTube / Spotify (5.1.2)"
     if not url.startswith(("https://", "http://")):

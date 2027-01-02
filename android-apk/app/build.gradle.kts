@@ -11,8 +11,8 @@ android {
         applicationId = "pl.myatmos.remote"
         minSdk = 24
         targetSdk = 34
-        versionCode = 12
-        versionName = "3.0.0-gdrive-stream"
+        versionCode = 24
+        versionName = "4.0.0-virtual-71"
     }
 
     androidResources {
@@ -38,4 +38,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("androidx.media:media:1.7.0")
 }

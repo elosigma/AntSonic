@@ -42,7 +42,24 @@ from live_capture import LiveCapture512Engine, get_default_loopback_index, list_
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
 LIBRARY_DIR = BASE_DIR / "library"
-GDRIVE_ROOT = Path(os.environ.get("ANTSONIC_GDRIVE_DIR", r"H:\Mój dysk\MyAtmos"))
+def _detect_gdrive_root() -> Path:
+    env_dir = os.environ.get("ANTSONIC_GDRIVE_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    for cand in (
+        r"G:\Mój dysk\MyAtmos",
+        r"H:\Mój dysk\MyAtmos",
+        r"I:\Mój dysk\MyAtmos",
+        r"G:\My Drive\MyAtmos",
+        r"H:\My Drive\MyAtmos",
+    ):
+        p = Path(cand)
+        if p.is_dir():
+            return p
+    return Path(r"G:\Mój dysk\MyAtmos")
+
+
+GDRIVE_ROOT = _detect_gdrive_root()
 GDRIVE_MOVIES_DIR = GDRIVE_ROOT / "Filmy"
 CLOUD_CONFIG_PATH = BASE_DIR / "cloud_config.json"
 DEFAULT_GDRIVE_FOLDER_URL = os.environ.get("ANTSONIC_GDRIVE_URL", "")
@@ -341,6 +358,7 @@ _LEKTOR_ALLOWED_EXACT = {
     "dialog/pick-video",
     "dialog/pick-audio",
     "dialog/pick-folder",
+    "dialog/pick-subtitle",
 }
 _LEKTOR_ALLOWED_PATTERNS = (
     re.compile(r"^jobs/[A-Za-z0-9_-]{1,64}$"),
@@ -680,6 +698,7 @@ def pick_movie_dialog() -> str:
             os.environ.pop(k, None)
     if os.name == "nt":
         ps = (
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
             "Add-Type -AssemblyName System.Windows.Forms; "
             "$f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $f.StartPosition = 'CenterScreen'; "
             "$f.ShowInTaskbar = $false; $f.Opacity = 0; $f.Show(); $f.Activate(); "
@@ -1595,8 +1614,21 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 else:
                     dev_idx = int(raw_idx)
                 upmix_mode = str(body.get("upmixMode") or "all_channel")
-                LIVE_ENGINE.start(dev_idx, upmix_mode=upmix_mode)
-                return self.send_json({"ok": True, "status": LIVE_ENGINE.status_text, "upmixMode": LIVE_ENGINE.upmix_mode})
+                output_target = str(body.get("outputTarget") or "cinema")
+                raw_hp = body.get("headphoneDeviceId")
+                hp_dev_id = None if raw_hp in (None, "", "default") else int(raw_hp)
+                LIVE_ENGINE.start(
+                    dev_idx,
+                    upmix_mode=upmix_mode,
+                    output_target=output_target,
+                    headphone_device_id=hp_dev_id,
+                )
+                return self.send_json({
+                    "ok": True,
+                    "status": LIVE_ENGINE.status_text,
+                    "upmixMode": LIVE_ENGINE.upmix_mode,
+                    "outputTarget": getattr(LIVE_ENGINE, "output_target", "cinema"),
+                })
             except Exception as e:
                 return self.send_json({"ok": False, "error": str(e)}, HTTPStatus.BAD_REQUEST)
 
@@ -1743,6 +1775,7 @@ class MyAtmosHandler(BaseHTTPRequestHandler):
                 "peak": round(LIVE_ENGINE.peak_level, 3),
                 "sourceName": LIVE_ENGINE.source_name,
                 "upmixMode": getattr(LIVE_ENGINE, "upmix_mode", "all_channel"),
+                "outputTarget": getattr(LIVE_ENGINE, "output_target", "cinema"),
             })
 
         if path == "/api/music/yt-search":

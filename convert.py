@@ -799,7 +799,10 @@ def convert_file(
     print(f"[info] Source: {input_path.name}")
     print(f"[info] Audio track #{audio_idx}: codec={codec_name}, profile='{profile}', channels={channels}")
 
-    with tempfile.TemporaryDirectory(prefix="myatmos_") as tmp:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    # Place temp folder on the SAME drive as output_path (avoids filling small D:\temp on 30+ GB 4K movies!)
+    tmp_base = str(output_path.parent)
+    with tempfile.TemporaryDirectory(prefix=".myatmos_tmp_", dir=tmp_base) as tmp:
         tmp_dir = Path(tmp)
         oadec = find_oadec_decoder()
         ear_exe, ear_py_dir = find_ebu_adm_renderer()
@@ -896,7 +899,7 @@ def convert_file(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_pkg = output_path.with_name(f".{output_path.name}.tmp")
         try:
-            with zipfile.ZipFile(tmp_pkg, "w", compression=zipfile.ZIP_STORED) as zf:
+            with zipfile.ZipFile(tmp_pkg, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
                 zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
                 if video_file is not None:
                     zf.write(video_file, "video.mp4")

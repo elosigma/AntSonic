@@ -40,6 +40,8 @@ class JobStore:
         audio_stream_index: int = 0,
         source_lang: str = "auto",
         voice_id: str = "lektor_kino_1",
+        subtitle_path: str | None = None,
+        subtitle_is_polish: bool = True,
     ) -> JobRecord:
         job_id = uuid.uuid4().hex[:12]
         now = _utc_now_iso()
@@ -49,6 +51,8 @@ class JobStore:
             audio_stream_index=audio_stream_index,
             source_lang=source_lang,
             voice_id=voice_id,
+            subtitle_path=subtitle_path,
+            subtitle_is_polish=subtitle_is_polish,
             status="queued",
             stage="queued",
             progress=0.0,

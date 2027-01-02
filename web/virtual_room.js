@@ -722,6 +722,19 @@
     if (enCb) enCb.checked = !!room.enabled;
     if (zeroCb) zeroCb.checked = !!room.zeroDelay;
     if (modeSel) modeSel.value = room.targetMode || "amp_only";
+
+    // Gray out Virtual Room dimension/speaker controls until "Włącz wirtualizację" is checked!
+    const locked = !room.enabled;
+    const tip = "Zaznacz „Włącz wirtualizację”, aby aktywować ustawienia pokoju 3D";
+    ["vrZeroDelayCb", "vrTargetModeSelect", "vrDimW", "vrDimD", "vrDimH", "vrSpkX", "vrSpkZ", "vrSpkY"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.disabled = locked;
+      el.classList.toggle("feature-locked", locked);
+      if (locked) el.setAttribute("title", tip);
+    });
+    const bar = document.querySelector(".vr-inputs-bar");
+    if (bar) bar.classList.toggle("feature-locked", locked);
   }
 
   function initVirtualRoom() {
@@ -731,6 +744,7 @@
       bindCanvas($("vrSideCanvas"), "side");
       $("vrEnableCb")?.addEventListener("change", (e) => {
         room.enabled = !!e.target.checked;
+        syncControlsUi();
         saveRoom();
         applyToAudioEngine(true);
         redrawAll();

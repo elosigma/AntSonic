@@ -50,6 +50,8 @@ class CreateJobRequest(BaseModel):
     source_lang: str = Field(default="auto", min_length=2, max_length=16)
     voice_id: str = Field(default="lektor_kino_1", min_length=1, max_length=64)
     output_dir: str | None = Field(default=None, max_length=1024)
+    subtitle_path: str | None = Field(default=None, max_length=1024)
+    subtitle_is_polish: bool = Field(default=True)
 
 
 class VoiceUpdateRequest(BaseModel):
@@ -163,6 +165,12 @@ def create_app(
             return {"path": file_dialog_fn("folder")}
         return {"path": None}
 
+    @app.post("/api/dialog/pick-subtitle")
+    def api_pick_subtitle() -> dict[str, str | None]:
+        if file_dialog_fn:
+            return {"path": file_dialog_fn("subtitle")}
+        return {"path": None}
+
     @app.post("/api/probe")
     def api_probe(req: ProbeRequest) -> dict[str, Any]:
         p = Path(req.path)
@@ -187,11 +195,16 @@ def create_app(
             cfg = load_settings(settings_path)
             cfg.output_dir = req.output_dir.strip()
             save_settings(cfg, settings_path)
+        sub_path = (req.subtitle_path or "").strip() or None
+        if sub_path and not Path(sub_path).is_file():
+            raise HTTPException(status_code=404, detail="Wybrany plik napisów nie istnieje.")
         job = job_store.create_job(
             video_path=req.video_path,
             audio_stream_index=req.audio_stream_index,
             source_lang=req.source_lang,
             voice_id=req.voice_id,
+            subtitle_path=sub_path,
+            subtitle_is_polish=req.subtitle_is_polish,
         )
         try:
             runner.start_job(job.id, on_event=broker.publish)

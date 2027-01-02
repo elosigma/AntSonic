@@ -59,9 +59,9 @@
     trackList: document.getElementById("mixerTrackList"),
   };
 
-  // Redraw and start/stop 60fps live Atmos telemetry loop when Mikser 3D tab is active
+  // Redraw and start/stop 60fps live Atmos telemetry loop ONLY when legacy canvases exist
   function startLiveAnimLoop() {
-    if (mixer.rafId) return;
+    if (mixer.rafId || (!mEls.topCanvas && !mEls.frontCanvas)) return;
     const tick = () => {
       const page = document.getElementById("v2PageMixer");
       if (!page || !page.classList.contains("active-page")) {
@@ -95,10 +95,16 @@
       ["mxLiveTopL", "mxLiveTopLVal", "TopL"],
       ["mxLiveTopR", "mxLiveTopRVal", "TopR"],
     ];
+    const savedGains = typeof window.getAtmosChannelGains === "function" ? window.getAtmosChannelGains() : null;
     for (const [id, valId, ch] of map) {
       const sl = document.getElementById(id);
       const lbl = document.getElementById(valId);
       if (!sl) continue;
+      if (savedGains && typeof savedGains[ch] === "number") {
+        const pctInit = Math.round(savedGains[ch] * 100);
+        sl.value = String(pctInit);
+        if (lbl) lbl.textContent = `${pctInit}%`;
+      }
       sl.addEventListener("input", () => {
         const pct = parseInt(sl.value, 10);
         if (lbl) lbl.textContent = `${pct}%`;

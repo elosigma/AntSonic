@@ -34,6 +34,8 @@ class JobRecord(BaseModel):
     audio_stream_index: int = 0
     source_lang: str = "auto"
     voice_id: str = "lektor_kino_1"
+    subtitle_path: str | None = None
+    subtitle_is_polish: bool = True
     status: Literal["queued", "running", "completed", "failed", "cancelled"] = "queued"
     stage: str = "queued"
     progress: float = 0.0

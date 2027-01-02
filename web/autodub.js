@@ -31,7 +31,6 @@
     muteCreditsCheck: document.getElementById("adMuteCreditsCheck"),
     hqModeCheck: document.getElementById("adHqModeCheck"),
     videoModeSelect: document.getElementById("adVideoModeSelect"),
-    reencodeCheck: document.getElementById("adReencodeCheck"),
     autoAnalyzeBtn: document.getElementById("adAutoAnalyzeBtn"),
     autoAnalyzeNotes: document.getElementById("adAutoAnalyzeNotes"),
     startBtn: document.getElementById("adStartBtn"),

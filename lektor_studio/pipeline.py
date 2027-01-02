@@ -16,6 +16,7 @@ from lektor_studio.media import (
 )
 from lektor_studio.scheduler import schedule_cues, snap_segments_to_speech_onset
 from lektor_studio.schemas import AppSettings
+from lektor_studio.subtitles import parse_subtitle_file
 from lektor_studio.transcriber import transcribe_audio
 from lektor_studio.translator import translate_segments
 from lektor_studio.tts import TTSProvider, XTTSProvider
@@ -158,28 +159,40 @@ class PipelineRunner:
             jdir = self.job_store.job_dir(job_id)
             info = probe_media(video_path)
 
-            # Stage 1: Extract audio 16kHz
-            emit("extract", 0, 0.01, "Ekstrakcja ścieżki audio z filmu...")
-            wav_16k = jdir / "audio_16k.wav"
-            if not (wav_16k.exists() and wav_16k.stat().st_size > 1000):
-                extract_audio_16k(video_path, job.audio_stream_index, wav_16k)
-            emit("extract", 0, 0.05, "Ścieżka audio gotowa.")
-
-            if self._cancel_event.is_set():
-                raise InterruptedError("Anulowano przez użytkownika")
-
-            # Stage 2: Transcribe
+            # Stage 1 & 2: Ready Subtitles (.srt/.vtt/.ass) OR Extract + Faster-Whisper
             transcript = self.job_store.load_segments(job_id, "transcript.json")
-            if transcript is None:
-                emit("transcribe", 1, 0.06, "Rozpoznawanie mowy (Faster-Whisper GPU)...")
-                transcript = self.transcribe_fn(
-                    wav_16k,
-                    language=job.source_lang,
-                    on_progress=lambda p, line: emit("transcribe", 1, 0.05 + 0.20 * p, "Rozpoznawanie mowy...", current_line=line),
-                    cancel_event=self._cancel_event,
-                )
+            if job.subtitle_path and transcript is None:
+                sub_p = Path(job.subtitle_path)
+                emit("extract", 0, 0.05, f"Wczytywanie gotowych napisów: {sub_p.name}...")
+                transcript = parse_subtitle_file(sub_p, already_polish=job.subtitle_is_polish)
                 self.job_store.save_segments(job_id, "transcript.json", transcript)
-            emit("transcribe", 1, 0.25, f"Rozpoznano {len(transcript)} kwestii dialogowych.")
+                if job.subtitle_is_polish:
+                    self.job_store.save_segments(job_id, "translated.json", transcript)
+                    emit("translate", 2, 0.45, f"Wczytano {len(transcript)} polskich kwestii z napisów (pominięto Whisper i tłumaczenie).")
+                else:
+                    emit("transcribe", 1, 0.25, f"Wczytano {len(transcript)} kwestii z napisów ({sub_p.name}).")
+            else:
+                # Stage 1: Extract audio 16kHz
+                emit("extract", 0, 0.01, "Ekstrakcja ścieżki audio z filmu...")
+                wav_16k = jdir / "audio_16k.wav"
+                if not (wav_16k.exists() and wav_16k.stat().st_size > 1000):
+                    extract_audio_16k(video_path, job.audio_stream_index, wav_16k)
+                emit("extract", 0, 0.05, "Ścieżka audio gotowa.")
+
+                if self._cancel_event.is_set():
+                    raise InterruptedError("Anulowano przez użytkownika")
+
+                # Stage 2: Transcribe
+                if transcript is None:
+                    emit("transcribe", 1, 0.06, "Rozpoznawanie mowy (Faster-Whisper GPU)...")
+                    transcript = self.transcribe_fn(
+                        wav_16k,
+                        language=job.source_lang,
+                        on_progress=lambda p, line: emit("transcribe", 1, 0.05 + 0.20 * p, "Rozpoznawanie mowy...", current_line=line),
+                        cancel_event=self._cancel_event,
+                    )
+                    self.job_store.save_segments(job_id, "transcript.json", transcript)
+                emit("transcribe", 1, 0.25, f"Rozpoznano {len(transcript)} kwestii dialogowych.")
 
             if self._cancel_event.is_set():
                 raise InterruptedError("Anulowano przez użytkownika")

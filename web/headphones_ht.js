@@ -156,6 +156,9 @@
     if (typeof window.setAntSonicHeadOrientation === "function") {
       window.setAntSonicHeadOrientation(effYaw, effPitch);
     }
+    if (typeof window.setMusicHeadOrientation === "function") {
+      window.setMusicHeadOrientation(effYaw, effPitch);
+    }
 
     const btn = $("htToggleBtn");
     if (btn) {
@@ -176,6 +179,17 @@
     if ($("htYawSlider")) $("htYawSlider").value = String(Math.round(ht.yaw));
     if ($("htPitchSlider")) $("htPitchSlider").value = String(Math.round(ht.pitch));
     if ($("htSensSlider")) $("htSensSlider").value = String(Math.round(ht.sens));
+
+    // Gray out Head Tracking sliders & center button until Head Tracking is enabled!
+    const htLocked = !ht.enabled;
+    const htTip = "Kliknij „Head Tracking: WYŁ”, aby aktywować śledzenie głowy";
+    ["htCenterBtn", "htYawSlider", "htPitchSlider", "htSensSlider", "htSourceSelect"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.disabled = htLocked;
+      el.classList.toggle("feature-locked", htLocked);
+      if (htLocked) el.setAttribute("title", htTip);
+    });
 
     drawCompass();
   }

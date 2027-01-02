@@ -34,7 +34,7 @@ from http.cookiejar import CookieJar
 from pathlib import Path
 from typing import Any
 
-APP_VERSION = "2.2.1"
+APP_VERSION = "4.0.0"
 
 # Default public Google Drive update folder (can be overridden in Settings -> Chmura)
 DEFAULT_GDRIVE_UPDATE_URL = os.environ.get(

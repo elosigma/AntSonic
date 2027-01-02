@@ -41,10 +41,42 @@ function saveEarProfile(prof) {
   } catch (_) {}
 }
 
+const APP_SETTINGS_KEY = "antsonic_app_settings_v1";
+
+function loadAppSettings() {
+  try {
+    const raw = localStorage.getItem(APP_SETTINGS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return {};
+}
+
+function saveAppSettings() {
+  try {
+    const payload = {
+      outputMode: state.outputMode,
+      mode3D: state.mode3D,
+      spatialLayout: state.spatialLayout,
+      heightEnabled: state.heightEnabled,
+      soloHeight: state.soloHeight,
+      heightBoostDb: state.heightBoostDb,
+      reverbEnabled: state.reverbEnabled,
+      deskXtcEnabled: state.deskXtcEnabled,
+      deskXtc: state.deskXtc,
+      room: state.room,
+      mixChannels: state.mixChannels,
+    };
+    localStorage.setItem(APP_SETTINGS_KEY, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+const _savedCfg = loadAppSettings();
+const _isApkEnv = !!window.MyAtmosAndroid;
+
 const state = {
-  outputMode: "headphones", // "headphones" | "cinema"
+  outputMode: _isApkEnv ? "headphones" : (_savedCfg.outputMode === "cinema" ? "cinema" : "headphones"),
   loadedFilename: null,
-  room: { ...DEFAULT_ROOM },
+  room: { ...DEFAULT_ROOM, ...(_savedCfg.room || {}) },
   earProfile: loadEarProfile(),
   eqFilters: { topPeaks: [], horizonNotches: [], rearLows: [] },
   headCal: {
@@ -54,18 +86,20 @@ const state = {
     index: 0,
     hits: 0,
   },
-  mode3D: true,
-  deskXtcEnabled: false,
+  mode3D: _savedCfg.mode3D !== false,
+  spatialLayout: _savedCfg.spatialLayout === "5.1.2" ? "5.1.2" : "7.1.2",
+  deskXtcEnabled: _isApkEnv ? false : !!_savedCfg.deskXtcEnabled,
   deskXtc: {
     distCm: 65,      // Samsung LC34G55T ~65 cm from listener
     spanCm: 96,      // 34" monitor (~80cm) + ~8cm per side
     strength: 0.55,  // RACE crosstalk cancellation gain (max 0.65 for guaranteed stability)
+    ...(_savedCfg.deskXtc || {}),
   },
   xtcNodes: null,
-  heightEnabled: true,
-  soloHeight: false,
-  heightBoostDb: 9,
-  reverbEnabled: true,
+  heightEnabled: _savedCfg.heightEnabled !== false,
+  soloHeight: !!_savedCfg.soloHeight,
+  heightBoostDb: Number.isFinite(Number(_savedCfg.heightBoostDb)) ? Number(_savedCfg.heightBoostDb) : 9,
+  reverbEnabled: _savedCfg.reverbEnabled !== false,
   isPlaying: false,
   duration: 0,
   loadedManifest: null,
@@ -76,7 +110,7 @@ const state = {
   gains: {},   // FL, FR, C, LFE, SL, SR, TopL, TopR -> GainNode
   analysers: {}, // FL, FR, C, LFE, SL, SR, TopL, TopR -> AnalyserNode (live 3D telemetry)
   mixGroups: { front: 1.0, center: 1.0, surround: 1.0, lfe: 1.0, height: 1.0 },
-  mixChannels: { FL: 1.0, FR: 1.0, C: 1.0, LFE: 1.0, SL: 1.0, SR: 1.0, TopL: 1.0, TopR: 1.0 },
+  mixChannels: { FL: 1.0, FR: 1.0, C: 1.0, LFE: 1.0, SL: 1.0, SR: 1.0, TopL: 1.0, TopR: 1.0, ...(_savedCfg.mixChannels || {}) },
   stereoMix: null,
   spatialBus: null,
   reverbConvolver: null,
@@ -95,6 +129,8 @@ const els = {
   openLiveMp4Btn: document.getElementById("openLiveMp4Btn"),
   timeLabel: document.getElementById("timeLabel"),
   mode3dBtn: document.getElementById("mode3dBtn"),
+  layout712Btn: document.getElementById("layout712Btn"),
+  sweep712Btn: document.getElementById("sweep712Btn"),
   deskXtcBtn: document.getElementById("deskXtcBtn"),
   deskXtcPanel: document.getElementById("deskXtcPanel"),
   xtcDist: document.getElementById("xtcDist"),
@@ -144,6 +180,9 @@ const els = {
   calUploadInput: document.getElementById("calUploadInput"),
   calStatusText: document.getElementById("calStatusText"),
   liveSourceSelect: document.getElementById("liveSourceSelect"),
+  liveTargetSelect: document.getElementById("liveTargetSelect"),
+  liveHeadphoneDevSelect: document.getElementById("liveHeadphoneDevSelect"),
+  liveHpDevWrap: document.getElementById("liveHpDevWrap"),
   liveStartBtn: document.getElementById("liveStartBtn"),
   liveStopBtn: document.getElementById("liveStopBtn"),
   liveStatusText: document.getElementById("liveStatusText"),
@@ -189,7 +228,15 @@ function buildAudioGraph() {
   });
   let eqTail = state.masterGain;
   state.autoEqNodes.forEach((f) => { eqTail.connect(f); eqTail = f; });
-  eqTail.connect(ctx.destination);
+  // Transparent peak safety limiter so loud Atmos explosions & room reflections never distort
+  const safetyLim = ctx.createDynamicsCompressor();
+  safetyLim.threshold.value = -1.0;
+  safetyLim.knee.value = 10.0;
+  safetyLim.ratio.value = 3.5;
+  safetyLim.attack.value = 0.006;
+  safetyLim.release.value = 0.14;
+  eqTail.connect(safetyLim);
+  safetyLim.connect(ctx.destination);
   if (typeof window.applyMovieAutoEq === "function") {
     window.applyMovieAutoEq(localStorage.getItem("antsonic_autoeq_profile") || "flat");
   }
@@ -255,9 +302,9 @@ function buildAudioGraph() {
   state.reverbConvolver.connect(state.reverbGain);
   state.reverbGain.connect(state.masterGain);
 
-  // Create 7 positional HRTF PannerNodes with personalized ear-profile elevation & rear EQ
+  // Create positional HRTF PannerNodes (5.1.2 + dedicated 7.1.2 Side ±90° & Rear ±142°!)
   state.eqFilters = { topPeaks: [], horizonNotches: [], rearLows: [] };
-  const positional = ["FL", "FR", "C", "SL", "SR", "TopL", "TopR"];
+  const positional = ["FL", "FR", "C", "SL", "SR", "SideL", "SideR", "RL", "RR", "TopL", "TopR"];
   for (const ch of positional) {
     const gain = ctx.createGain();
     gain.gain.value = 1.0;
@@ -267,7 +314,7 @@ function buildAudioGraph() {
     panner.distanceModel = "inverse";
     panner.refDistance = 1.6;
     panner.maxDistance = 20;
-    panner.rolloffFactor = 0.4;
+    panner.rolloffFactor = 0.35;
 
     if (ch === "TopL" || ch === "TopR") {
       // Overhead cues: gentle highpass + personalized Blauert overhead band boost
@@ -285,7 +332,7 @@ function buildAudioGraph() {
       gain.connect(hp);
       hp.connect(blauertTop);
       blauertTop.connect(panner);
-    } else if (ch === "SL" || ch === "SR") {
+    } else if (ch === "SL" || ch === "SR" || ch === "RL" || ch === "RR") {
       // Rear horizon cues: pinna-level notch + Blauert "behind" band (~1.2 kHz) + rear pinna shadow
       const horizonNotch = ctx.createBiquadFilter();
       horizonNotch.type = "peaking";
@@ -298,7 +345,7 @@ function buildAudioGraph() {
       blauertRear.type = "peaking";
       blauertRear.frequency.value = 1200;
       blauertRear.Q.value = 1.3;
-      blauertRear.gain.value = 3.0;
+      blauertRear.gain.value = 3.2;
 
       const rearLp = ctx.createBiquadFilter();
       rearLp.type = "lowpass";
@@ -310,6 +357,16 @@ function buildAudioGraph() {
       horizonNotch.connect(blauertRear);
       blauertRear.connect(rearLp);
       rearLp.connect(panner);
+    } else if (ch === "SideL" || ch === "SideR") {
+      // Pure ±90° Side Surround cues: crisp direct ITD/ILD contrast (NO rear lowpass dulling!)
+      const sidePresence = ctx.createBiquadFilter();
+      sidePresence.type = "peaking";
+      sidePresence.frequency.value = 3200;
+      sidePresence.Q.value = 1.2;
+      sidePresence.gain.value = 1.6;
+
+      gain.connect(sidePresence);
+      sidePresence.connect(panner);
     } else {
       // Front horizon cues: pinna-level notch so front stays firmly at eye level
       const horizonNotch = ctx.createBiquadFilter();
@@ -334,6 +391,25 @@ function buildAudioGraph() {
     gain.connect(an);
     state.analysers[ch] = an;
   }
+
+  // 7.1.2 Surround Split Matrix: feed SL/SR stems into dedicated ±90° Side AND 11ms-delayed ±142° Rear!
+  const slDirectBus = ctx.createGain();
+  const srDirectBus = ctx.createGain();
+  const slSideSend = ctx.createGain();
+  const srSideSend = ctx.createGain();
+  const slRearDelay = ctx.createDelay(0.05); slRearDelay.delayTime.value = 0.011;
+  const srRearDelay = ctx.createDelay(0.05); srRearDelay.delayTime.value = 0.011;
+  const slRearSend = ctx.createGain();
+  const srRearSend = ctx.createGain();
+  state.gains.SL.connect(slSideSend); slSideSend.connect(state.gains.SideL);
+  state.gains.SR.connect(srSideSend); srSideSend.connect(state.gains.SideR);
+  state.gains.SL.connect(slRearDelay); slRearDelay.connect(slRearSend); slRearSend.connect(state.gains.RL);
+  state.gains.SR.connect(srRearDelay); srRearDelay.connect(srRearSend); srRearSend.connect(state.gains.RR);
+  state.panners.SL.disconnect();
+  state.panners.SR.disconnect();
+  state.panners.SL.connect(slDirectBus); slDirectBus.connect(state.spatialBus);
+  state.panners.SR.connect(srDirectBus); srDirectBus.connect(state.spatialBus);
+  state.surroundSplit = { slDirectBus, srDirectBus, slSideSend, srSideSend, slRearSend, srRearSend };
 
   // LFE (subwoofer): omnidirectional punchy low-pass directly to master
   const lfeGain = ctx.createGain();
@@ -363,6 +439,7 @@ function getSpeakerCoordsMeters() {
   const topY = earY + Math.max(1.8, H - earY + 0.7) * spread; // steep overhead elevation
   const lx = state.room.listenerX * W;
   const lz = state.room.listenerZ * D;
+  const is71 = state.spatialLayout !== "5.1.2";
 
   // Coordinates relative to listener:
   // +X = right, +Y = up, -Z = forward (Web Audio convention)
@@ -372,11 +449,18 @@ function getSpeakerCoordsMeters() {
     z: z - lz,
   });
 
+  // In 7.1.2 mode: wider crisp ±42° front L/R + dedicated exact ±90° Side L/R + ±142° Rear L/R!
+  const flPos = is71 ? rel(W * 0.06, groundY, D * 0.16) : rel(W * 0.16, groundY, D * 0.12);
+  const frPos = is71 ? rel(W * 0.94, groundY, D * 0.16) : rel(W * 0.84, groundY, D * 0.12);
+
   return {
-    FL: rel(W * 0.16, groundY, D * 0.12),
-    FR: rel(W * 0.84, groundY, D * 0.12),
+    FL: flPos,
+    FR: frPos,
     C: rel(W * 0.50, groundY, D * 0.10),
-    // True rear angles (~140° behind the listener, not sideways at 110°!)
+    SideL: { x: -Math.max(1.8, W * 0.48), y: groundY - earY, z: 0.0 },
+    SideR: { x:  Math.max(1.8, W * 0.48), y: groundY - earY, z: 0.0 },
+    RL: rel(W * 0.22, groundY, D * 0.98),
+    RR: rel(W * 0.78, groundY, D * 0.98),
     SL: rel(W * 0.24, groundY, D * 0.96),
     SR: rel(W * 0.76, groundY, D * 0.96),
     TopL: rel(W * 0.14, topY, D * 0.48),
@@ -427,39 +511,61 @@ function updateSpatialPositions() {
   if (state.gains.TopL) state.gains.TopL.gain.setTargetAtTime(hGain * (mc.TopL ?? 1), now, 0.03);
   if (state.gains.TopR) state.gains.TopR.gain.setTargetAtTime(hGain * (mc.TopR ?? 1), now, 0.03);
 
-  // Reverb toggle
+  // 7.1.2 vs 5.1.2 Surround Split routing
+  const is71 = state.mode3D && state.spatialLayout !== "5.1.2";
+  if (state.surroundSplit) {
+    state.surroundSplit.slDirectBus.gain.setTargetAtTime(is71 ? 0.0 : 1.0, now, 0.03);
+    state.surroundSplit.srDirectBus.gain.setTargetAtTime(is71 ? 0.0 : 1.0, now, 0.03);
+    state.surroundSplit.slSideSend.gain.setTargetAtTime(is71 ? 0.78 : 0.0, now, 0.03);
+    state.surroundSplit.srSideSend.gain.setTargetAtTime(is71 ? 0.78 : 0.0, now, 0.03);
+    state.surroundSplit.slRearSend.gain.setTargetAtTime(is71 ? 0.74 : 0.0, now, 0.03);
+    state.surroundSplit.srRearSend.gain.setTargetAtTime(is71 ? 0.74 : 0.0, now, 0.03);
+  }
+  if (state.gains.SideL) state.gains.SideL.gain.setTargetAtTime(gGain, now, 0.03);
+  if (state.gains.SideR) state.gains.SideR.gain.setTargetAtTime(gGain, now, 0.03);
+  if (state.gains.RL) state.gains.RL.gain.setTargetAtTime(gGain, now, 0.03);
+  if (state.gains.RR) state.gains.RR.gain.setTargetAtTime(gGain, now, 0.03);
+
+  // Reverb toggle (slightly tighter in 7.1.2 so crisp channel punch is never washed out!)
   if (state.reverbGain) {
-    const rWet = state.mode3D && state.reverbEnabled ? getWallWetLevel() : 0.0;
+    const rWet = state.mode3D && state.reverbEnabled ? getWallWetLevel() * (is71 ? 0.72 : 1.0) : 0.0;
     state.reverbGain.gain.setTargetAtTime(rWet, now, 0.05);
   }
 }
 
 function getWallWetLevel() {
-  if (state.room.wallType === "soft") return 0.13;
-  if (state.room.wallType === "medium") return 0.22;
-  return 0.34;
+  if (state.room.wallType === "soft") return 0.30;
+  if (state.room.wallType === "medium") return 0.44;
+  return 0.58;
 }
 
 function rebuildRoomImpulse() {
   if (!state.audioCtx || !state.reverbConvolver) return;
   const ctx = state.audioCtx;
-  const sr = ctx.sampleRate;
-  const vol = state.room.width * state.room.depth * state.room.height;
-  const baseDecay = state.room.wallType === "soft" ? 0.28 : state.room.wallType === "medium" ? 0.52 : 0.9;
-  const rt60 = Math.min(1.4, baseDecay * Math.pow(vol / 60, 0.33));
-  const length = Math.max(1024, Math.floor(sr * rt60));
-  const impulse = ctx.createBuffer(2, length, sr);
-
-  for (let ch = 0; ch < 2; ch++) {
-    const data = impulse.getChannelData(ch);
-    for (let i = 0; i < length; i++) {
-      const t = i / length;
-      // Exponentially decaying stereo noise + slight early reflection gap
-      const env = i < sr * 0.008 ? 0 : Math.pow(1 - t, 2.6);
-      data[i] = (Math.random() * 2 - 1) * env * 0.5;
+  if (window.AntSonicBRIR && typeof window.AntSonicBRIR.buildTrueRoomBRIR === "function") {
+    state.reverbConvolver.buffer = window.AntSonicBRIR.buildTrueRoomBRIR(ctx, {
+      width: state.room.width,
+      depth: state.room.depth,
+      height: state.room.height,
+      listenerX: state.room.listenerX,
+      listenerZ: state.room.listenerZ,
+      wallType: state.room.wallType,
+      itdMs: state.earProfile.itdMs || 0.63,
+    });
+  } else {
+    const sr = ctx.sampleRate;
+    const length = Math.max(1024, Math.floor(sr * 0.55));
+    const impulse = ctx.createBuffer(2, length, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        const t = i / length;
+        const env = i < sr * 0.012 ? 0 : Math.pow(1 - t, 2.8);
+        data[i] = (Math.random() * 2 - 1) * env * 0.45;
+      }
     }
+    state.reverbConvolver.buffer = impulse;
   }
-  state.reverbConvolver.buffer = impulse;
   updateSpatialPositions();
 }
 
@@ -484,6 +590,7 @@ function cleanupCurrentMedia() {
   }
   state.blobUrls = [];
   state.loadedManifest = null;
+  if (typeof applyContextModeGating === "function") applyContextModeGating();
 }
 
 function attachStem(stemKey, url, leftChannelName, rightChannelName) {
@@ -531,6 +638,7 @@ async function loadPackageUrls(manifest, urls) {
   els.statusText.textContent = `Załadowano: ${manifest.title}`;
   els.decoderBadge.textContent = manifest.decoder ? `Dekoder: ${manifest.decoder}` : "";
   updateTimeDisplay(0, state.duration);
+  if (typeof applyContextModeGating === "function") applyContextModeGating();
 }
 
 // Zero-dependency reader for ZIP_STORED `.myatmos` files loaded locally on phone
@@ -736,6 +844,9 @@ async function playAll() {
   setTimeout(() => { _internalVideoControl = false; }, 120);
   state.isPlaying = true;
   els.playBtn.textContent = "⏸ Pauza";
+  if (window.MyAtmosAndroid && typeof window.MyAtmosAndroid.notifyLocalPlayback === "function") {
+    try { window.MyAtmosAndroid.notifyLocalPlayback(state.loadedFilename || "AntSonic 5.1.2", true); } catch (_) {}
+  }
 }
 
 function pauseAll() {
@@ -753,6 +864,9 @@ function pauseAll() {
   setTimeout(() => { _internalVideoControl = false; }, 120);
   state.isPlaying = false;
   els.playBtn.textContent = "▶ Odtwórz";
+  if (window.MyAtmosAndroid && typeof window.MyAtmosAndroid.notifyLocalPlayback === "function") {
+    try { window.MyAtmosAndroid.notifyLocalPlayback(state.loadedFilename || "AntSonic 5.1.2", false); } catch (_) {}
+  }
 }
 
 function seekAll(timeSec) {
@@ -1137,68 +1251,129 @@ setInterval(() => {
 // ------------------------------------------------------------
 // 4. Built-in 3D Headphone Test (8 speakers + Overhead Flyover)
 // ------------------------------------------------------------
+const SPK_FRIENDLY = {
+  FL: "FL — Przód Lewy (-42°)",
+  C: "C — Środek (0°)",
+  FR: "FR — Przód Prawy (+42°)",
+  SideL: "Side L — Bok Lewy (-90°)",
+  SideR: "Side R — Bok Prawy (+90°)",
+  RL: "RL — Tył Lewy (-142°)",
+  RR: "RR — Tył Prawy (+142°)",
+  SL: "SL — Surround Lewy",
+  SR: "SR — Surround Prawy",
+  TopL: "TopL — Sufit Lewy",
+  TopR: "TopR — Sufit Prawy",
+  LFE: "LFE — Subwoofer (Bas)",
+};
+
+function flashSpeakerBtn(spk) {
+  const btn = document.querySelector(`[data-spk="${spk}"]`);
+  if (!btn) return;
+  btn.classList.add("is-pinging");
+  setTimeout(() => btn.classList.remove("is-pinging"), 740);
+}
+
 function playSpeakerPing(spk) {
+  flashSpeakerBtn(spk);
   if (state.outputMode === "cinema") {
-    els.statusText.textContent = `🔊 Wysyłam ton testowy na fizyczny głośnik: ${spk}...`;
+    const hwSpk = (spk === "SideL" || spk === "RL") ? "SL" : ((spk === "SideR" || spk === "RR") ? "SR" : spk);
+    els.statusText.textContent = `Wysyłam ton testowy na fizyczny głośnik: ${SPK_FRIENDLY[spk] || spk}...`;
     fetch("/api/cinema/test-speaker", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ speaker: spk }),
+      body: JSON.stringify({ speaker: hwSpk }),
     })
       .then((r) => r.json())
       .then((d) => {
-        els.statusText.textContent = d.ok ? `🔊 ${d.status}` : `❌ ${d.error}`;
+        els.statusText.textContent = d.ok ? d.status : `Błąd: ${d.error}`;
       })
       .catch((e) => {
-        els.statusText.textContent = `❌ Błąd testu głośnika: ${e.message}`;
+        els.statusText.textContent = `Błąd testu głośnika: ${e.message}`;
       });
     return;
   }
 
   const ctx = ensureAudioContext();
   const now = ctx.currentTime;
-  const dur = 0.65;
+  const dur = 0.68;
 
   if (spk === "LFE") {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(65, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + dur);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(0.7, now + 0.05);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(g);
-    g.connect(state.gains.LFE);
-    osc.start(now);
-    osc.stop(now + dur + 0.05);
-    els.statusText.textContent = "Test głośnika 3D: SUB (Bas)";
+    // Punchy double sub-bass thump (62 Hz -> 38 Hz)
+    [0, 0.28].forEach((off) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(72, now + off);
+      osc.frequency.exponentialRampToValueAtTime(38, now + off + 0.24);
+      g.gain.setValueAtTime(0.0001, now + off);
+      g.gain.exponentialRampToValueAtTime(0.75, now + off + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.26);
+      osc.connect(g);
+      g.connect(state.gains.LFE);
+      osc.start(now + off);
+      osc.stop(now + off + 0.28);
+    });
+    els.statusText.textContent = `Test 7.1.2: ${SPK_FRIENDLY.LFE}`;
     return;
   }
 
-  // Broadband pink-ish noise burst (4-14 kHz rich!) — essential for HRTF elevation perception!
+  // Punchy double-pulse ("puf-puf") acoustic kick + broadband pink-noise HRTF burst!
+  // Crisp transient + rich 200Hz..14kHz spectrum gives unmistakable 7.1.2 directional snap!
+  const targetGain = state.gains[spk] || state.gains.FL;
   const bufLen = Math.floor(ctx.sampleRate * dur);
   const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
   const data = noiseBuf.getChannelData(0);
   let b0 = 0, b1 = 0, b2 = 0;
   for (let i = 0; i < bufLen; i++) {
+    const t = i / ctx.sampleRate;
     const white = Math.random() * 2 - 1;
-    b0 = 0.997 * b0 + white * 0.029;
-    b1 = 0.985 * b1 + white * 0.032;
-    b2 = 0.950 * b2 + white * 0.048;
-    const env = Math.sin(Math.PI * (i / bufLen));
-    data[i] = (b0 + b1 + b2 + white * 0.18) * env * 0.7;
+    b0 = 0.996 * b0 + white * 0.032;
+    b1 = 0.982 * b1 + white * 0.036;
+    b2 = 0.945 * b2 + white * 0.052;
+    // Two crisp rhythmic pulses at t=0.00s and t=0.28s ("puf... puf!")
+    const env1 = t < 0.24 ? Math.pow(Math.sin(Math.PI * (t / 0.24)), 0.65) : 0;
+    const env2 = (t >= 0.28 && t < 0.64) ? Math.pow(Math.sin(Math.PI * ((t - 0.28) / 0.36)), 0.65) : 0;
+    const env = Math.max(env1, env2);
+    const thump1 = t < 0.14 ? Math.sin(2 * Math.PI * (145 - 65 * (t / 0.14)) * t) * Math.exp(-t * 24) * 0.55 : 0;
+    const t2 = t - 0.28;
+    const thump2 = (t2 >= 0 && t2 < 0.14) ? Math.sin(2 * Math.PI * (145 - 65 * (t2 / 0.14)) * t2) * Math.exp(-t2 * 24) * 0.55 : 0;
+    data[i] = ((b0 + b1 + b2 + white * 0.22) * env * 0.62) + thump1 + thump2;
   }
 
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
   const g = ctx.createGain();
-  g.gain.value = 0.55;
+  g.gain.value = 0.72;
   src.connect(g);
-  g.connect(state.gains[spk]);
+  g.connect(targetGain);
   src.start(now);
 
-  els.statusText.textContent = `Test głośnika 3D (szum szerokopasmowy HRTF): ${spk}`;
+  els.statusText.textContent = `Test 7.1.2: ${SPK_FRIENDLY[spk] || spk}`;
+}
+
+let _sweep712Timer = null;
+function playChannelSweep712() {
+  if (_sweep712Timer) {
+    clearInterval(_sweep712Timer);
+    _sweep712Timer = null;
+    if (els.sweep712Btn) els.sweep712Btn.textContent = "Test 7.1.2 po kolei";
+    els.statusText.textContent = "Zatrzymano test kanałów 7.1.2.";
+    return;
+  }
+  const order = ["FL", "C", "FR", "SideR", "RR", "RL", "SideL", "TopL", "TopR", "LFE"];
+  let idx = 0;
+  if (els.sweep712Btn) els.sweep712Btn.textContent = "Zatrzymaj test 7.1.2";
+  playSpeakerPing(order[idx++]);
+  _sweep712Timer = setInterval(() => {
+    if (idx >= order.length) {
+      clearInterval(_sweep712Timer);
+      _sweep712Timer = null;
+      if (els.sweep712Btn) els.sweep712Btn.textContent = "Test 7.1.2 po kolei";
+      els.statusText.textContent = "Test 7.1.2 zakończony (FL → C → FR → Bok P → Tył P → Tył L → Bok L → Góra → Sub).";
+      return;
+    }
+    playSpeakerPing(order[idx++]);
+  }, 820);
 }
 
 function playOverheadFlyover() {
@@ -1386,36 +1561,44 @@ els.seekBar.addEventListener("input", () => {
 
 els.mode3dBtn.addEventListener("click", () => {
   state.mode3D = !state.mode3D;
-  els.mode3dBtn.textContent = state.mode3D ? "🎧 Atmos 3D: WŁ" : "🎧 Zwykłe Stereo";
+  els.mode3dBtn.textContent = state.mode3D ? "Atmos 3D: WŁ" : "Zwykłe Stereo";
   els.mode3dBtn.classList.toggle("active", state.mode3D);
   updateSpatialPositions();
+  saveAppSettings();
+  applyContextModeGating();
 });
 
 els.heightBtn.addEventListener("click", () => {
   state.heightEnabled = !state.heightEnabled;
-  els.heightBtn.textContent = state.heightEnabled ? "⬆ Górne kanały: WŁ" : "⬆ Górne kanały: WYŁ";
+  els.heightBtn.textContent = state.heightEnabled ? "Górne kanały: WŁ" : "Górne kanały: WYŁ";
   els.heightBtn.classList.toggle("height-active", state.heightEnabled);
   updateSpatialPositions();
+  saveAppSettings();
+  applyContextModeGating();
 });
 
 els.soloHeightBtn.addEventListener("click", () => {
   state.soloHeight = !state.soloHeight;
-  els.soloHeightBtn.textContent = state.soloHeight ? "🎯 Tylko góra: WŁ" : "🎯 Tylko góra (SOLO)";
+  els.soloHeightBtn.textContent = state.soloHeight ? "Tylko góra: WŁ" : "Tylko góra (SOLO)";
   els.soloHeightBtn.classList.toggle("height-active", state.soloHeight);
   updateSpatialPositions();
+  saveAppSettings();
+  applyContextModeGating();
 });
 
 els.heightBoost.addEventListener("input", () => {
   state.heightBoostDb = parseInt(els.heightBoost.value, 10);
   els.heightBoostVal.textContent = `+${state.heightBoostDb} dB`;
   updateSpatialPositions();
+  saveAppSettings();
 });
 
 els.reverbBtn.addEventListener("click", () => {
   state.reverbEnabled = !state.reverbEnabled;
-  els.reverbBtn.textContent = state.reverbEnabled ? "🏠 Pogłos kina: WŁ" : "🏠 Pogłos kina: WYŁ";
+  els.reverbBtn.textContent = state.reverbEnabled ? "Pogłos kina: WŁ" : "Pogłos kina: WYŁ";
   els.reverbBtn.classList.toggle("active", state.reverbEnabled);
   updateSpatialPositions();
+  saveAppSettings();
 });
 
 els.fullscreenBtn.addEventListener("click", () => {
@@ -1438,6 +1621,19 @@ document.querySelectorAll("[data-spk]").forEach((btn) => {
   btn.addEventListener("click", () => playSpeakerPing(btn.dataset.spk));
 });
 els.flyoverBtn.addEventListener("click", playOverheadFlyover);
+if (els.sweep712Btn) {
+  els.sweep712Btn.addEventListener("click", playChannelSweep712);
+}
+if (els.layout712Btn) {
+  els.layout712Btn.addEventListener("click", () => {
+    state.spatialLayout = state.spatialLayout === "7.1.2" ? "5.1.2" : "7.1.2";
+    els.layout712Btn.textContent = `Układ: ${state.spatialLayout}`;
+    els.layout712Btn.classList.toggle("active", state.spatialLayout === "7.1.2");
+    updateSpatialPositions();
+    applyContextModeGating();
+    saveAppSettings();
+  });
+}
 
 function syncRoomSliders() {
   state.room.width = parseFloat(els.roomW.value);
@@ -1449,6 +1645,7 @@ function syncRoomSliders() {
   els.hVal.textContent = `${state.room.height.toFixed(1)} m`;
   drawRoom();
   rebuildRoomImpulse();
+  saveAppSettings();
 }
 
 [els.roomW, els.roomD, els.roomH, els.wallType].forEach((el) => {
@@ -1827,6 +2024,9 @@ async function refreshCinemaDevices() {
 
     els.opticalDevSelect.innerHTML = "";
     els.heightDevSelect.innerHTML = `<option value="">-- Brak (tylko 5.1 Optical) --</option>`;
+    if (els.liveHeadphoneDevSelect) {
+      els.liveHeadphoneDevSelect.innerHTML = `<option value="">Domyślne słuchawki / głośniki Windows</option>`;
+    }
 
     for (const d of devs) {
       const label = `[${d.id}] ${d.name} (${d.channels}ch)`;
@@ -1841,6 +2041,13 @@ async function refreshCinemaDevices() {
       opt2.textContent = label;
       if (cfg.heightDeviceId === d.id) opt2.selected = true;
       els.heightDevSelect.appendChild(opt2);
+
+      if (els.liveHeadphoneDevSelect) {
+        const opt3 = document.createElement("option");
+        opt3.value = d.id;
+        opt3.textContent = label;
+        els.liveHeadphoneDevSelect.appendChild(opt3);
+      }
     }
 
     const mics = data.mics || [];
@@ -1885,16 +2092,103 @@ async function saveCinemaConfig() {
   }).catch(() => {});
 }
 
-function setOutputMode(mode) {
+function setLockedState(el, locked, reason) {
+  if (!el) return;
+  el.classList.toggle("feature-locked", !!locked);
+  if ("disabled" in el && (el.tagName === "BUTTON" || el.tagName === "INPUT" || el.tagName === "SELECT")) {
+    el.disabled = !!locked;
+  }
+  if (locked && reason) {
+    if (!el.dataset.origTitle) el.dataset.origTitle = el.getAttribute("title") || "";
+    el.setAttribute("title", reason);
+  } else if (!locked && el.dataset.origTitle !== undefined) {
+    el.setAttribute("title", el.dataset.origTitle);
+  }
+}
+
+function applyContextModeGating() {
+  const isApk = !!window.MyAtmosAndroid;
+  const isCinema = !isApk && state.outputMode === "cinema";
+  document.body.classList.toggle("mode-cinema", isCinema);
+  document.body.classList.toggle("mode-headphones", !isCinema);
+
+  const hpReason = "Dostępne tylko w trybie Słuchawki 3D (zmień w Ustawienia -> Wyjście Audio)";
+  const cinReason = isApk
+    ? "Dostępne w wersji komputerowej (Windows PC — Kino 5.1.2)"
+    : "Dostępne w trybie Kino 5.1.2 (zmień w Ustawienia -> Wyjście Audio)";
+  const pcOnlyReason = "Dostępne w wersji komputerowej (Windows PC)";
+
+  // 1. Headphone-only features -> grayed out when Kino 5.1.2 (Optical) is active!
+  setLockedState(document.querySelector('.v2-nav-btn[data-v2-tab="addon_autoeq"]'), isCinema, hpReason);
+  setLockedState(document.querySelector('.v2-nav-btn[data-v2-tab="addon_headtracking"]'), isCinema, hpReason);
+  setLockedState(document.getElementById("topbarHeadphonesQuickBtn"), isCinema, hpReason);
+  setLockedState(document.getElementById("playerGoHeadphonesBtn"), isCinema, hpReason);
+  setLockedState(els.mode3dBtn, isCinema, hpReason);
+  setLockedState(els.layout712Btn, isCinema || !state.mode3D, isCinema ? hpReason : "Włącz Atmos 3D, aby przełączyć układ 7.1.2 / 5.1.2");
+  setLockedState(els.reverbBtn, isCinema || !state.mode3D, isCinema ? hpReason : "Włącz Atmos 3D, aby użyć pogłosu BRIR");
+  setLockedState(els.toggleHeadCalBtn, isCinema, hpReason);
+  const faceCard = document.getElementById("faceScanStartBtn")?.closest(".card");
+  setLockedState(faceCard, isCinema, hpReason);
+  setLockedState(document.getElementById("faceScanStartBtn"), isCinema, hpReason);
+  setLockedState(document.getElementById("faceScanEarsOnlyBtn"), isCinema, hpReason);
+
+  // Music headphone-3D controls vs Kino 5.1.2 controls
+  setLockedState(document.getElementById("musicSpatialToggleBtn"), isCinema, hpReason);
+  setLockedState(document.getElementById("musicStemsDrawerBtn"), isCinema, hpReason);
+  setLockedState(document.getElementById("musicPresetSelect"), isCinema, hpReason);
+  setLockedState(document.getElementById("musicAutoEqSelect"), isCinema, hpReason);
+  setLockedState(document.getElementById("musicLive512Btn"), !isCinema, cinReason);
+
+  // 2. Cinema-hardware-only features -> grayed out in Headphones mode or on Android APK!
+  const micCard = els.calPcMicBtn?.closest(".card");
+  setLockedState(micCard, !isCinema, cinReason);
+  setLockedState(els.calPcMicBtn, !isCinema, cinReason);
+  setLockedState(els.calPlayBtn, !isCinema, cinReason);
+
+  // 3. Desktop-hardware-only controls -> grayed out on Android APK!
+  setLockedState(els.tabCinemaBtn, isApk, pcOnlyReason);
+  setLockedState(els.deskXtcBtn, isApk || isCinema, isApk ? pcOnlyReason : hpReason);
+  setLockedState(document.querySelector('[data-hub-open="convert"]'), isApk, pcOnlyReason);
+  setLockedState(document.querySelector('.settings-subtab[data-set-pane="screens"]'), isApk, pcOnlyReason);
+
+  // 4. Sub-control live gating (Height boost slider grayed out when Height is OFF; movie-dependent controls grayed out when no movie loaded)
+  const heightOff = !state.heightEnabled && !state.soloHeight;
+  setLockedState(els.heightBoost, heightOff, "Włącz Górne kanały, aby regulować poziom Atmos");
+
+  const noMovie = !state.loadedManifest && !liveStream.active;
+  const noMovieTip = "Najpierw załaduj film w zakładce Filmy";
+  setLockedState(els.soloHeightBtn, noMovie, noMovieTip);
+  setLockedState(document.getElementById("mxLivePlayMovieBtn"), noMovie, noMovieTip);
+  setLockedState(document.getElementById("monPlayBtn"), noMovie, noMovieTip);
+  setLockedState(document.getElementById("monSpeedSelect"), noMovie, noMovieTip);
+  setLockedState(document.getElementById("monLoopBtn"), noMovie, noMovieTip);
+  setLockedState(document.getElementById("monSoloTopBtn"), noMovie, noMovieTip);
+  setLockedState(document.getElementById("tvSendMyAtmosBtn"), noMovie || isApk, isApk ? pcOnlyReason : noMovieTip);
+
+  // Update top badge so active output mode is always crystal clear
+  if (els.decoderBadge) {
+    els.decoderBadge.textContent = isCinema
+      ? "Kino 5.1.2 (Optical)"
+      : (state.mode3D ? `${state.spatialLayout || "7.1.2"} BRIR HRTF` : "Stereo 2.0");
+  }
+}
+window.applyContextModeGating = applyContextModeGating;
+
+function setOutputMode(mode, skipSave = false) {
+  if (window.MyAtmosAndroid) mode = "headphones";
   pauseAll();
-  state.outputMode = mode;
-  const isCinema = mode === "cinema";
+  state.outputMode = mode === "cinema" ? "cinema" : "headphones";
+  const isCinema = state.outputMode === "cinema";
   els.tabHeadphonesBtn.classList.toggle("active", !isCinema);
   els.tabCinemaBtn.classList.toggle("active", isCinema);
   els.cinemaPanel.style.display = isCinema ? "block" : "none";
-  if (isCinema) {
+  if (!skipSave) saveAppSettings();
+  applyContextModeGating();
+  if (!window.MyAtmosAndroid) {
     refreshCinemaDevices();
     refreshLiveSources();
+  }
+  if (isCinema) {
     if (state.loadedFilename) {
       loadFileIntoCinemaEngine(state.loadedFilename);
     }
@@ -1923,26 +2217,40 @@ async function refreshLiveSources() {
   } catch (_) {}
 }
 
+function syncLiveTargetVisibility() {
+  if (!els.liveTargetSelect || !els.liveHpDevWrap) return;
+  els.liveHpDevWrap.style.display = els.liveTargetSelect.value === "cinema" ? "none" : "flex";
+}
+if (els.liveTargetSelect) {
+  els.liveTargetSelect.addEventListener("change", syncLiveTargetVisibility);
+  syncLiveTargetVisibility();
+}
+
 els.liveStartBtn.addEventListener("click", async () => {
   const idx = parseInt(els.liveSourceSelect.value, 10);
   if (isNaN(idx)) return;
-  els.liveStatusText.textContent = "⏳ Uruchamiam przechwytywanie WASAPI Loopback -> Optical 5.1 + Góra...";
+  const outputTarget = els.liveTargetSelect ? els.liveTargetSelect.value : "cinema";
+  const rawHp = els.liveHeadphoneDevSelect ? els.liveHeadphoneDevSelect.value : "";
+  const headphoneDeviceId = rawHp === "" ? null : parseInt(rawHp, 10);
+  els.liveStatusText.textContent = outputTarget === "cinema"
+    ? "Uruchamiam przechwytywanie WASAPI Loopback -> Optical 5.1 + Góra..."
+    : `Uruchamiam przechwytywanie WASAPI Loopback -> Słuchawki PC (${outputTarget === "headphones_8d" ? "8D 360°" : "7.1.2 HRTF"})...`;
   try {
     const res = await fetch("/api/live/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ loopbackIndex: idx }),
+      body: JSON.stringify({ loopbackIndex: idx, outputTarget, headphoneDeviceId }),
     });
     const data = await res.json();
     if (!data.ok) {
-      els.liveStatusText.textContent = `❌ ${data.error}`;
+      els.liveStatusText.textContent = `Błąd: ${data.error}`;
       return;
     }
     els.liveStartBtn.disabled = true;
     els.liveStopBtn.disabled = false;
     els.liveStatusText.textContent = data.status;
   } catch (err) {
-    els.liveStatusText.textContent = `❌ Błąd: ${err.message}`;
+    els.liveStatusText.textContent = `Błąd: ${err.message}`;
   }
 });
 
@@ -2244,11 +2552,12 @@ function updateDeskXtc() {
 els.deskXtcBtn.addEventListener("click", () => {
   state.deskXtcEnabled = !state.deskXtcEnabled;
   els.deskXtcBtn.textContent = state.deskXtcEnabled
-    ? "🖥️ Głośniki biurkowe 3D (XTC): WŁ"
-    : "🖥️ Głośniki biurkowe 3D (XTC): WYŁ";
+    ? "Głośniki biurkowe (XTC): WŁ"
+    : "Głośniki biurkowe (XTC): WYŁ";
   els.deskXtcBtn.classList.toggle("active", state.deskXtcEnabled);
   els.deskXtcPanel.style.display = state.deskXtcEnabled ? "block" : "none";
   updateDeskXtc();
+  saveAppSettings();
 });
 
 [els.xtcDist, els.xtcSpan, els.xtcStrength].forEach((s) => {
@@ -2327,6 +2636,7 @@ window.setAtmosChannelGain = function (ch, val) {
   if (!state.mixChannels || !(ch in state.mixChannels)) return;
   state.mixChannels[ch] = Math.max(0, Math.min(2.0, Number(val)));
   updateSpatialPositions();
+  saveAppSettings();
 };
 
 window.getAtmosChannelGains = function () {
@@ -2336,14 +2646,50 @@ window.getAtmosChannelGains = function () {
 window.applyScannedEarProfile = function (scanned) {
   if (!scanned || typeof scanned !== "object") return;
   state.earProfile = { ...state.earProfile, ...scanned };
+  saveEarProfile(state.earProfile);
   applyEarProfileToAudio();
   updateSpatialPositions();
+  if (typeof window.applyMusicEarProfile === "function") {
+    window.applyMusicEarProfile(state.earProfile);
+  }
 };
 
 window.getAtmosMixGroups = function () {
   return Object.assign({}, state.mixGroups);
 };
 
+// Restore all saved player & room UI controls on startup!
+function restoreSavedUiControls() {
+  if (els.mode3dBtn) {
+    els.mode3dBtn.textContent = state.mode3D ? "Atmos 3D: WŁ" : "Zwykłe Stereo";
+    els.mode3dBtn.classList.toggle("active", state.mode3D);
+  }
+  if (els.layout712Btn) {
+    els.layout712Btn.textContent = `Układ: ${state.spatialLayout}`;
+    els.layout712Btn.classList.toggle("active", state.spatialLayout === "7.1.2");
+  }
+  if (els.heightBtn) {
+    els.heightBtn.textContent = state.heightEnabled ? "Górne kanały: WŁ" : "Górne kanały: WYŁ";
+    els.heightBtn.classList.toggle("height-active", state.heightEnabled);
+  }
+  if (els.soloHeightBtn) {
+    els.soloHeightBtn.textContent = state.soloHeight ? "Tylko góra: WŁ" : "Tylko góra (SOLO)";
+    els.soloHeightBtn.classList.toggle("height-active", state.soloHeight);
+  }
+  if (els.heightBoost) els.heightBoost.value = String(state.heightBoostDb);
+  if (els.heightBoostVal) els.heightBoostVal.textContent = `+${state.heightBoostDb} dB`;
+  if (els.reverbBtn) {
+    els.reverbBtn.textContent = state.reverbEnabled ? "Pogłos kina: WŁ" : "Pogłos kina: WYŁ";
+    els.reverbBtn.classList.toggle("active", state.reverbEnabled);
+  }
+  if (els.roomW) { els.roomW.value = String(state.room.width); if (els.wVal) els.wVal.textContent = `${state.room.width} m`; }
+  if (els.roomD) { els.roomD.value = String(state.room.depth); if (els.dVal) els.dVal.textContent = `${state.room.depth} m`; }
+  if (els.roomH) { els.roomH.value = String(state.room.height); if (els.hVal) els.hVal.textContent = `${state.room.height} m`; }
+  if (els.wallType) els.wallType.value = state.room.wallType || "soft";
+  setOutputMode(state.outputMode, true);
+}
+
+restoreSavedUiControls();
 drawRoom();
 updateDeskXtc();
 applyEarProfileToAudio();
@@ -2354,7 +2700,7 @@ fetchServerInfo();
 // Hook for Interactive Virtual Room (virtual_room.js) to update real-time 3D HRTF panner coordinates
 window.applyVirtualRoomPositions = function (speakers, listener) {
   if (!speakers || !listener || !state || !state.panners) return;
-  const ctx = state.ctx;
+  const ctx = state.audioCtx;
   const now = ctx ? ctx.currentTime : 0;
   Object.entries(speakers).forEach(([ch, pos]) => {
     const panner = state.panners[ch];

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 AntSonic 3D — Modular Add-on Store, Netflix Bright-Frame Thumbnails, Smart Title Cleaner & Shazam Recognition.
 All runtime state & cached thumbnails live in %LOCALAPPDATA%\AntForge Technology\MyAtmosOS (never in Program Files).
 """

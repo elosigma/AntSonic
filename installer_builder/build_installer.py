@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """
 Builds:
-  1. MyAtmos/MyAtmos3D.exe (native pywebview desktop window app)
-  2. Desktop/MyAtmos_Installer.exe (single-file Offline/Online monochrome installer
-     with prebuilt MyAtmos3D.exe, offline wheels, Cavernize, Lektor AI, AutoDub code & demos)
+  1. MyAtmos3D.exe (native pywebview desktop window app with AntSonic 3D icon)
+  2. Desktop/AntSonic_Installer.exe using Nullsoft Scriptable Install System (NSIS MUI2, LZMA)
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.request
-import zipfile
 from pathlib import Path
 
 BUILDER_DIR = Path(__file__).resolve().parent
@@ -44,8 +43,42 @@ CORE_WHEELS_PKGS = [
     "imageio-ffmpeg",
 ]
 
-WEB_EXTS = {".html", ".js", ".css", ".json"}
+WEB_EXTS = {".html", ".js", ".css", ".json", ".png", ".svg", ".ico"}
 DEMO_MOVIES = ["demo_512.myatmos", "EAC3-JOC ATMOS.myatmos"]
+
+
+def get_app_version() -> str:
+    upd = APP_DIR / "updater.py"
+    if upd.is_file():
+        m = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', upd.read_text(encoding="utf-8"))
+        if m:
+            return m.group(1)
+    return "4.0.0"
+
+
+def ensure_icon_ico() -> Path:
+    ico = BUILDER_DIR / "antsonic.ico"
+    png = APP_DIR / "web" / "icon-512.png"
+    if png.is_file():
+        from PIL import Image
+        img = Image.open(png).convert("RGBA")
+        img.save(ico, format="ICO", sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+    return ico
+
+
+def find_makensis() -> Path:
+    candidates = [
+        Path.home() / ".myatmos-sdk" / "nsis" / "nsis-3.10" / "makensis.exe",
+        Path(r"C:\Program Files (x86)\NSIS\makensis.exe"),
+        Path(r"C:\Program Files\NSIS\makensis.exe"),
+    ]
+    for c in candidates:
+        if c.is_file():
+            return c
+    found = shutil.which("makensis")
+    if found:
+        return Path(found)
+    raise FileNotFoundError("Nie znaleziono makensis.exe (Nullsoft Install System). Zainstaluj NSIS do ~/.myatmos-sdk/nsis/")
 
 
 def ensure_offline_wheels() -> Path:
@@ -77,79 +110,107 @@ def ensure_bundled_python_installer() -> Path:
     return PYTHON_EXE_CACHE
 
 
-def build_payload_zip(out_zip: Path, built_exe: Path, wheels_dir: Path, py_installer: Path):
-    print(f"[1/3] Building {out_zip.name}...")
-    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        # 1. Core Python scripts + prebuilt MyAtmos3D.exe
-        for fn in PY_FILES:
-            p = APP_DIR / fn
+def stage_files(stage_dir: Path, built_exe: Path, icon_ico: Path, wheels_dir: Path, py_installer: Path):
+    print(f"[2/3] Staging installation files into {stage_dir}...")
+    stage_dir.mkdir(parents=True, exist_ok=True)
+
+    for fn in PY_FILES:
+        p = APP_DIR / fn
+        if p.is_file():
+            shutil.copy2(p, stage_dir / fn)
+    if built_exe.is_file():
+        shutil.copy2(built_exe, stage_dir / "MyAtmos3D.exe")
+    if icon_ico.is_file():
+        shutil.copy2(icon_ico, stage_dir / "antsonic.ico")
+    setup_ps1 = BUILDER_DIR / "setup_env.ps1"
+    if setup_ps1.is_file():
+        shutil.copy2(setup_ps1, stage_dir / "setup_env.ps1")
+
+    # Web UI
+    web_dst = stage_dir / "web"
+    web_dst.mkdir(exist_ok=True)
+    for p in (APP_DIR / "web").iterdir():
+        if p.is_file() and p.suffix.lower() in WEB_EXTS:
+            shutil.copy2(p, web_dst / p.name)
+
+    # Lektor AI package + voices + default settings
+    lektor_pkg = APP_DIR / "lektor_studio"
+    if lektor_pkg.is_dir():
+        for p in lektor_pkg.rglob("*.py"):
+            if "__pycache__" not in p.parts:
+                dst = stage_dir / p.relative_to(APP_DIR)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+    voices_dir = APP_DIR / "voices"
+    if voices_dir.is_dir():
+        for p in voices_dir.rglob("*"):
             if p.is_file():
-                zf.write(p, fn)
-        if built_exe.is_file():
-            zf.write(built_exe, "MyAtmos3D.exe")
+                dst = stage_dir / p.relative_to(APP_DIR)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+    lektor_cfg = APP_DIR / "lektor_data" / "settings.json"
+    if lektor_cfg.is_file():
+        dst = stage_dir / "lektor_data" / "settings.json"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(lektor_cfg, dst)
 
-        # 2. Web UI
-        for p in (APP_DIR / "web").iterdir():
-            if p.is_file() and p.suffix.lower() in WEB_EXTS:
-                zf.write(p, f"web/{p.name}")
-
-        # 3. Lektor AI package + voices + default settings
-        lektor_pkg = APP_DIR / "lektor_studio"
-        if lektor_pkg.is_dir():
-            for p in lektor_pkg.rglob("*.py"):
-                if "__pycache__" not in p.parts:
-                    zf.write(p, p.relative_to(APP_DIR).as_posix())
-        voices_dir = APP_DIR / "voices"
-        if voices_dir.is_dir():
-            for p in voices_dir.rglob("*"):
-                if p.is_file():
-                    zf.write(p, p.relative_to(APP_DIR).as_posix())
-        lektor_cfg = APP_DIR / "lektor_data" / "settings.json"
-        if lektor_cfg.is_file():
-            zf.write(lektor_cfg, "lektor_data/settings.json")
-
-        # 4. AutoDub Studio 5.1.2 clean source code (no .venv / temp uploads)
-        if AUTODUB_SRC.is_dir():
-            for fn in ("app.py", "cli.py", "pyproject.toml"):
-                p = AUTODUB_SRC / fn
-                if p.is_file():
-                    zf.write(p, f"dubbing/{fn}")
-            for sub in ("dubbing_engine", "web"):
-                sub_dir = AUTODUB_SRC / sub
-                if sub_dir.is_dir():
-                    for p in sub_dir.rglob("*"):
-                        if p.is_file() and "__pycache__" not in p.parts and p.suffix.lower() != ".pyc":
-                            zf.write(p, f"dubbing/{p.relative_to(AUTODUB_SRC).as_posix()}")
-
-        # 5. Built-in oadec (blast1see/oadec) TrueHD Atmos + E-AC-3 JOC 3D object decoder
-        oadec_dir = APP_DIR / "tools" / "oadec"
-        if oadec_dir.is_dir():
-            for p in oadec_dir.rglob("*"):
-                if p.is_file():
-                    zf.write(p, p.relative_to(APP_DIR).as_posix())
-
-        # 6. Offline core wheels + bundled Python 3.11.9 installer
-        if wheels_dir.is_dir():
-            for whl in wheels_dir.glob("*.whl"):
-                zf.write(whl, f"_offline_wheels/{whl.name}", compress_type=zipfile.ZIP_STORED)
-        if py_installer.is_file():
-            zf.write(py_installer, "_offline_python/python-3.11.9-amd64.exe", compress_type=zipfile.ZIP_STORED)
-
-        # 7. Demo .myatmos movies
-        for fn in DEMO_MOVIES:
-            p = APP_DIR / "library" / fn
+    # AutoDub Studio clean source code
+    if AUTODUB_SRC.is_dir():
+        for fn in ("app.py", "cli.py", "pyproject.toml"):
+            p = AUTODUB_SRC / fn
             if p.is_file():
-                zf.write(p, f"library/{fn}", compress_type=zipfile.ZIP_STORED)
+                dst = stage_dir / "dubbing" / fn
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+        for sub in ("dubbing_engine", "web"):
+            sub_dir = AUTODUB_SRC / sub
+            if sub_dir.is_dir():
+                for p in sub_dir.rglob("*"):
+                    if p.is_file() and "__pycache__" not in p.parts and p.suffix.lower() != ".pyc":
+                        dst = stage_dir / "dubbing" / p.relative_to(AUTODUB_SRC)
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(p, dst)
 
-    print(f"[OK] payload.zip ready: {out_zip.stat().st_size / (1024 * 1024):.2f} MB")
+    # Built-in oadec (TrueHD Atmos + E-AC-3 JOC 3D object decoder)
+    oadec_dir = APP_DIR / "tools" / "oadec"
+    if oadec_dir.is_dir():
+        for p in oadec_dir.rglob("*"):
+            if p.is_file():
+                dst = stage_dir / p.relative_to(APP_DIR)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
+
+    # Offline wheels + bundled Python 3.11.9
+    if wheels_dir.is_dir():
+        w_dst = stage_dir / "_offline_wheels"
+        w_dst.mkdir(exist_ok=True)
+        for whl in wheels_dir.glob("*.whl"):
+            shutil.copy2(whl, w_dst / whl.name)
+    if py_installer.is_file():
+        p_dst = stage_dir / "_offline_python"
+        p_dst.mkdir(exist_ok=True)
+        shutil.copy2(py_installer, p_dst / "python-3.11.9-amd64.exe")
+
+    # Demo .myatmos movies
+    lib_dst = stage_dir / "library"
+    lib_dst.mkdir(exist_ok=True)
+    for fn in DEMO_MOVIES:
+        p = APP_DIR / "library" / fn
+        if p.is_file():
+            shutil.copy2(p, lib_dst / fn)
 
 
-def write_version_info(out_file: Path, description: str, original_name: str):
+def write_version_info(out_file: Path, version: str, description: str, original_name: str):
+    parts = [int(x) for x in re.findall(r"\d+", version)[:3]]
+    while len(parts) < 3:
+        parts.append(0)
+    vtuple = f"({parts[0]}, {parts[1]}, {parts[2]}, 0)"
+    vstr = f"{parts[0]}.{parts[1]}.{parts[2]}.0"
     content = f"""# UTF-8
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 0, 0, 0),
-    prodvers=(2, 0, 0, 0),
+    filevers={vtuple},
+    prodvers={vtuple},
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -164,12 +225,12 @@ VSVersionInfo(
         [
           StringStruct('CompanyName', 'AntForge Technology'),
           StringStruct('FileDescription', '{description}'),
-          StringStruct('FileVersion', '2.0.0.0'),
+          StringStruct('FileVersion', '{vstr}'),
           StringStruct('InternalName', '{original_name}'),
-          StringStruct('LegalCopyright', 'Copyright (c) 2026 AntForge Technology'),
+          StringStruct('LegalCopyright', 'Copyright (c) 2027 AntForge Technology'),
           StringStruct('OriginalFilename', '{original_name}'),
           StringStruct('ProductName', 'AntSonic 3D'),
-          StringStruct('ProductVersion', '2.0.0.0')
+          StringStruct('ProductVersion', '{vstr}')
         ]
       )
     ]),
@@ -181,59 +242,58 @@ VSVersionInfo(
 
 
 def main():
+    version = get_app_version()
+    makensis = find_makensis()
+    icon_ico = ensure_icon_ico()
     wheels_dir = ensure_offline_wheels()
     py_installer = ensure_bundled_python_installer()
 
-    with tempfile.TemporaryDirectory(prefix="myatmos_build_") as td:
+    with tempfile.TemporaryDirectory(prefix="myatmos_nsis_") as td:
         td_path = Path(td)
         ver_app = td_path / "ver_app.txt"
-        ver_inst = td_path / "ver_inst.txt"
-        write_version_info(ver_app, "AntSonic 3D - 5.1.2 Spatial Studio", "MyAtmos3D.exe")
-        write_version_info(ver_inst, "AntSonic 3D Installer (AntForge Technology)", "AntSonic_Installer.exe")
+        write_version_info(ver_app, version, "AntSonic 3D - 7.1.2 / 5.1.2 Spatial Studio", "MyAtmos3D.exe")
 
-        # 1. Build native desktop app MyAtmos3D.exe
-        print("[2/3] Compiling MyAtmos3D.exe (native pywebview window)...")
+        # 1. Build native desktop app MyAtmos3D.exe with AntSonic icon
+        print(f"[1/3] Compiling MyAtmos3D.exe v{version} (native pywebview window)...")
         exe_out = td_path / "dist_app"
-        subprocess.run(
-            [
-                sys.executable, "-m", "PyInstaller",
-                "--noconsole", "--onefile",
-                "--name", "MyAtmos3D",
-                "--version-file", str(ver_app),
-                "--distpath", str(exe_out),
-                "--workpath", str(td_path / "work_app"),
-                "--specpath", str(td_path),
-                str(APP_DIR / "desktop_app.py"),
-            ],
-            cwd=str(APP_DIR),
-            check=True,
-        )
+        cmd = [
+            sys.executable, "-m", "PyInstaller",
+            "--noconsole", "--onefile",
+            "--name", "MyAtmos3D",
+            "--version-file", str(ver_app),
+            "--distpath", str(exe_out),
+            "--workpath", str(td_path / "work_app"),
+            "--specpath", str(td_path),
+        ]
+        if icon_ico.is_file():
+            cmd.extend(["--icon", str(icon_ico)])
+        cmd.append(str(APP_DIR / "desktop_app.py"))
+        subprocess.run(cmd, cwd=str(APP_DIR), check=True)
         built_exe = exe_out / "MyAtmos3D.exe"
 
-        # 2. Build payload.zip
-        payload_zip = td_path / "payload.zip"
-        build_payload_zip(payload_zip, built_exe, wheels_dir, py_installer)
+        # 2. Stage installation files
+        stage_dir = td_path / "stage"
+        stage_files(stage_dir, built_exe, icon_ico, wheels_dir, py_installer)
 
-        # 3. Build single-file AntSonic_Installer.exe with payload.zip embedded + UAC for Program Files
-        print("[3/3] Compiling AntSonic_Installer.exe (PL/EN/DE installer, AntForge Technology)...")
+        # 3. Compile Nullsoft Scriptable Install System (NSIS MUI2) Installer
+        out_exe = DESKTOP / "AntSonic_Installer.exe"
+        print(f"[3/3] Compiling {out_exe.name} with Nullsoft Install System (NSIS MUI2 LZMA)...")
         subprocess.run(
             [
-                sys.executable, "-m", "PyInstaller",
-                "--noconsole", "--onefile",
-                "--uac-admin",
-                "--name", "AntSonic_Installer",
-                "--version-file", str(ver_inst),
-                "--add-data", f"{payload_zip};.",
-                "--distpath", str(DESKTOP),
-                "--workpath", str(td_path / "work_inst"),
-                "--specpath", str(td_path),
-                str(BUILDER_DIR / "installer_gui.py"),
+                str(makensis),
+                "/V2",
+                f"/DAPP_VERSION={version}",
+                f"/DSTAGE_DIR={stage_dir}",
+                f"/DOUT_FILE={out_exe}",
+                f"/DICON_FILE={icon_ico}",
+                str(BUILDER_DIR / "AntSonic.nsi"),
             ],
             cwd=str(BUILDER_DIR),
             check=True,
         )
 
-    print("[DONE] Both MyAtmos3D.exe and Desktop/AntSonic_Installer.exe built successfully!")
+    size_mb = out_exe.stat().st_size / (1024 * 1024)
+    print(f"[DONE] NSIS Nullsoft Installer built successfully: {out_exe} ({size_mb:.2f} MB)!")
 
 
 if __name__ == "__main__":

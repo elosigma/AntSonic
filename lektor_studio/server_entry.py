@@ -14,6 +14,49 @@ from lektor_studio.api import create_app
 
 
 def _pick_native_dialog(kind: str) -> str | None:
+    if os.name == "nt":
+        import subprocess
+        create_no_win = 0x08000000
+        if kind == "folder":
+            ps = (
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.Opacity = 0; $f.Show(); $f.Activate(); "
+                "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+                "$d.Description = 'Wybierz folder zapisu filmu z lektorem'; "
+                "if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }; "
+                "$f.Close(); $f.Dispose()"
+            )
+        else:
+            if kind == "video":
+                title = "Wybierz film do wygenerowania polskiego lektora AI"
+                flt = "Pliki wideo|*.mkv;*.mp4;*.avi;*.mov;*.m4v;*.webm|Wszystkie pliki|*.*"
+            elif kind == "subtitle":
+                title = "Wybierz gotowe napisy (.srt / .vtt / .ass)"
+                flt = "Pliki napisów|*.srt;*.vtt;*.ass;*.ssa|Wszystkie pliki|*.*"
+            else:
+                title = "Wybierz próbkę audio głosu lektora"
+                flt = "Pliki audio|*.wav;*.mp3;*.flac;*.m4a;*.ogg;*.webm|Wszystkie pliki|*.*"
+            ps = (
+                "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+                "Add-Type -AssemblyName System.Windows.Forms; "
+                "$f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; $f.ShowInTaskbar = $false; $f.Opacity = 0; $f.Show(); $f.Activate(); "
+                "$d = New-Object System.Windows.Forms.OpenFileDialog; "
+                f"$d.Title = '{title}'; $d.Filter = '{flt}'; "
+                "if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.FileName) }; "
+                "$f.Close(); $f.Dispose()"
+            )
+        try:
+            res = subprocess.run(
+                ["powershell", "-NoProfile", "-STA", "-Command", ps],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                creationflags=create_no_win,
+            )
+            chosen = (res.stdout or "").strip()
+            return chosen or None
+        except Exception:
+            pass
+
     import tkinter as tk
     from tkinter import filedialog
 
@@ -28,6 +71,14 @@ def _pick_native_dialog(kind: str) -> str | None:
                 title="Wybierz film do wygenerowania polskiego lektora AI",
                 filetypes=[
                     ("Pliki wideo", "*.mkv *.mp4 *.avi *.mov *.m4v *.webm"),
+                    ("Wszystkie pliki", "*.*"),
+                ],
+            )
+        elif kind == "subtitle":
+            chosen = filedialog.askopenfilename(
+                title="Wybierz gotowe napisy (.srt / .vtt / .ass)",
+                filetypes=[
+                    ("Pliki napisów", "*.srt *.vtt *.ass *.ssa"),
                     ("Wszystkie pliki", "*.*"),
                 ],
             )

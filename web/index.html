@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>AntSonic 3D</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/style.css?v=3.1" />
+  <link rel="stylesheet" href="/style.css?v=4.0" />
 </head>
 <body>
   <div class="workbench">
@@ -172,6 +172,7 @@
             <div class="transport-controls">
               <div class="row" style="gap:8px; flex-wrap:wrap;">
                 <button id="mode3dBtn" class="active">Atmos 3D: WŁ</button>
+                <button id="layout712Btn" class="active" title="7.1.2 dodaje boczne kanały ±90° i tylne ±142° dla wyraźniejszej separacji na słuchawkach">Układ: 7.1.2</button>
                 <button id="heightBtn" class="height-active">Górne kanały: WŁ</button>
                 <button id="soloHeightBtn">Tylko góra (SOLO)</button>
                 <button id="reverbBtn" class="active">Pogłos kina: WŁ</button>
@@ -210,10 +211,10 @@
       <div id="v2PageMusic" class="v2-tab-page">
         <div class="music-topbar">
           <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
-            <h1 class="page-title" style="margin:0; font-size:18px;">Muzyka &amp; Przeglądarka</h1>
+            <h1 class="page-title music-desktop-title" style="margin:0; font-size:18px;">Muzyka &amp; Przeglądarka</h1>
             <div class="seg-tabs">
               <button id="musicSubTabBrowserBtn" class="primary">Spotify / YouTube</button>
-              <button id="musicSubTabLocalBtn">MP3 / Karaoke / Wizualizacja</button>
+              <button id="musicSubTabLocalBtn">MP3 / Karaoke</button>
             </div>
           </div>
           <div class="row" style="gap:6px; flex-wrap:wrap;">
@@ -223,40 +224,125 @@
         </div>
         <div id="playerShazamResult" class="shazam-toast" style="display:none;"></div>
 
-        <!-- Subpane A: Full-height docked browser (never shrinks on scroll!) + Floating Window button -->
+        <!-- Subpane A: Desktop Browser on PC / Native Phone-App View on Mobile & Android APK -->
         <section id="musicSubPaneBrowser" class="music-browser-card">
           <div class="music-browser-toolbar">
-            <div class="row" style="gap:6px; flex-wrap:wrap;">
+            <div class="row music-svc-row" style="gap:5px; flex-wrap:nowrap;">
               <button id="musicSvcSpotifyBtn" class="primary" data-music-svc="spotify">Spotify</button>
-              <button id="musicSvcYtMusicBtn" data-music-svc="ytmusic">YouTube Music</button>
+              <button id="musicSvcYtMusicBtn" data-music-svc="ytmusic">YT Music</button>
               <button id="musicSvcYtBtn" data-music-svc="youtube">YouTube</button>
-              <span class="toolbar-sep"></span>
-              <button id="musicNavBackBtn" title="Wstecz" style="padding:5px 10px;">←</button>
-              <button id="musicNavFwdBtn" title="Dalej" style="padding:5px 10px;">→</button>
-              <button id="musicNavReloadBtn" title="Odśwież" style="padding:5px 10px;">↻</button>
+              <button id="musicSvcNetflixBtn" class="desktop-only-btn" data-music-svc="netflix" title="Netflix w oknie Edge WebView2 (PlayReady 5.1 na Windows PC)">Netflix</button>
+              <button id="musicMobileMp3Btn" class="apk-only-btn" style="display:none;">MP3</button>
+              <span class="toolbar-sep browser-chrome-only"></span>
+              <button id="musicNavBackBtn" class="browser-chrome-only" title="Wstecz" style="padding:5px 10px;">←</button>
+              <button id="musicNavFwdBtn" class="browser-chrome-only" title="Dalej" style="padding:5px 10px;">→</button>
+              <button id="musicNavReloadBtn" class="browser-chrome-only" title="Odśwież" style="padding:5px 10px;">↻</button>
             </div>
-            <div class="row" style="gap:6px; flex-wrap:wrap;">
-              <button id="musicFloatWinBtn" title="Otwórz Spotify / YouTube jako osobne pływające okno">Pływające okno</button>
-              <button id="musicLive512Btn" data-running="0">Kino 5.1.2: Włącz (Wszystkie kanały)</button>
+            <div class="row music-action-row" style="gap:5px; flex-wrap:nowrap;">
+              <button id="musicSpatialToggleBtn" class="primary" title="Włącz lub wyłącz dźwięk przestrzenny 3D i rozkład na instrumenty">3D: WŁ</button>
+              <button id="musicStemsDrawerBtn" title="Rozkładanie muzyki na instrumenty na żywo (Wokal, Perkusja, Bas, Instrumenty)">Stemy</button>
+              <button id="musicFloatWinBtn" class="desktop-only-btn" title="Otwórz Spotify / YouTube jako osobne pływające okno">Pływające okno</button>
+              <button id="musicLive512Btn" class="desktop-only-btn" data-running="0">Kino 5.1.2: Włącz (Wszystkie kanały)</button>
+            </div>
+          </div>
+
+          <!-- Collapsible Live 4-Stem Instrument Separation & Spatial 3D Drawer -->
+          <div id="musicStemsDrawer" class="stems-drawer" style="display:none;">
+            <div class="stems-drawer-head">
+              <div class="row" style="gap:8px; flex-wrap:wrap; align-items:center;">
+                <span class="stems-drawer-title">Instrumenty na żywo + Przestrzeń 3D</span>
+                <span class="pill" id="musicSpatialEngineBadge">Silnik 3D: Gotowy</span>
+              </div>
+              <div class="row" style="gap:6px; flex-wrap:wrap;">
+                <button id="musicBgPlayToggleBtn" class="primary apk-only-btn" style="display:none; padding:4px 9px; font-size:11.5px;" title="Utrzymuje Spotify i YouTube w tle po zgaszeniu ekranu telefonu">W tle: WŁ</button>
+                <button id="musicBatteryOptBtn" class="apk-only-btn" style="display:none; padding:4px 9px; font-size:11.5px;" title="Wyłącz oszczędzanie baterii dla AntSonic, aby telefon nie wyciszał muzyki w tle">Bateria</button>
+                <button id="musicMobileReloadBtn" class="apk-only-btn" style="display:none; padding:4px 9px; font-size:11.5px;" title="Odśwież odtwarzacz">Odśwież</button>
+                <select id="musicSpatialModeSelect" aria-label="Tryb sceny 3D">
+                  <option value="audio_8d" selected>8D Audio 360° (Jak na YouTube)</option>
+                  <option value="virtual_71">7.1.2 Virtual Surround (Wyraźne kanały)</option>
+                  <option value="atmos_512">Atmos 5.1.2 (Pokój 3D)</option>
+                  <option value="concert">Sala Koncertowa 3D (Duży pogłos)</option>
+                  <option value="club">Klub (Mocny bas + przestrzeń)</option>
+                  <option value="stereo">Stereo (Bez efektu 3D)</option>
+                </select>
+                <button id="musicStemsResetBtn" style="padding:4px 10px; font-size:12px;">Reset</button>
+                <button id="musicStemsCloseBtn" style="padding:4px 10px; font-size:12px;">Zwiń</button>
+              </div>
+            </div>
+            <div class="stems-grid">
+              <div class="stem-card">
+                <div class="stem-card-top">
+                  <span class="stem-name">Wokal <small>Przód-Środek</small></span>
+                  <div class="row" style="gap:4px;">
+                    <strong id="stemVocalVal" class="stem-val">100%</strong>
+                    <button type="button" class="stem-ms-btn" data-stem-mute="vocals" title="Wycisz wokal (Karaoke)">M</button>
+                    <button type="button" class="stem-ms-btn" data-stem-solo="vocals" title="Tylko wokal">S</button>
+                  </div>
+                </div>
+                <input id="stemVocalSlider" type="range" min="0" max="200" step="5" value="100" />
+              </div>
+              <div class="stem-card">
+                <div class="stem-card-top">
+                  <span class="stem-name">Perkusja <small>Boki / Tył 3D</small></span>
+                  <div class="row" style="gap:4px;">
+                    <strong id="stemDrumsVal" class="stem-val">100%</strong>
+                    <button type="button" class="stem-ms-btn" data-stem-mute="drums" title="Wycisz perkusję">M</button>
+                    <button type="button" class="stem-ms-btn" data-stem-solo="drums" title="Tylko perkusja">S</button>
+                  </div>
+                </div>
+                <input id="stemDrumsSlider" type="range" min="0" max="200" step="5" value="100" />
+              </div>
+              <div class="stem-card">
+                <div class="stem-card-top">
+                  <span class="stem-name">Bas / LFE <small>Subwoofer</small></span>
+                  <div class="row" style="gap:4px;">
+                    <strong id="stemBassVal" class="stem-val">100%</strong>
+                    <button type="button" class="stem-ms-btn" data-stem-mute="bass" title="Wycisz bas">M</button>
+                    <button type="button" class="stem-ms-btn" data-stem-solo="bass" title="Tylko bas">S</button>
+                  </div>
+                </div>
+                <input id="stemBassSlider" type="range" min="0" max="200" step="5" value="100" />
+              </div>
+              <div class="stem-card">
+                <div class="stem-card-top">
+                  <span class="stem-name">Instrumenty <small>Sufit TopL/R</small></span>
+                  <div class="row" style="gap:4px;">
+                    <strong id="stemInstrVal" class="stem-val">100%</strong>
+                    <button type="button" class="stem-ms-btn" data-stem-mute="instruments" title="Wycisz instrumenty">M</button>
+                    <button type="button" class="stem-ms-btn" data-stem-solo="instruments" title="Tylko instrumenty">S</button>
+                  </div>
+                </div>
+                <input id="stemInstrSlider" type="range" min="0" max="200" step="5" value="100" />
+              </div>
+            </div>
+            <div class="stem-distance-row">
+              <span class="stem-name">Odległość głośników w pokoju 3D <small>Zewnętrzna scena (jak głośniki 2–3 m od Ciebie)</small></span>
+              <div class="row" style="gap:8px; flex:1; min-width:160px; align-items:center;">
+                <input id="musicDistanceSlider" type="range" min="1.0" max="4.5" step="0.1" value="2.8" class="grow" />
+                <strong id="musicDistanceVal" class="stem-val" style="min-width:44px; text-align:right;">2.8 m</strong>
+              </div>
             </div>
           </div>
 
           <div id="musicBrowserViewport" class="music-browser-viewport">
-            <div id="musicBrowserPlaceholder">Ładowanie Spotify / YouTube w oknie aplikacji...</div>
+            <div id="musicBrowserPlaceholder">Ładowanie Spotify / YouTube...</div>
           </div>
-          <div id="musicBrowserStatus" class="hint" style="margin:6px 0 0; font-size:12px;">Zaloguj się raz — dane logowania zapisują się na stałe. Jeśli wolisz osobne okno obok aplikacji, kliknij „⧉ Pływające okno”.</div>
+          <div id="musicBrowserStatus" class="hint browser-chrome-only" style="margin:6px 0 0; font-size:12px;">Zaloguj się raz — dane logowania zapisują się na stałe. Dźwięk przestrzenny 3D działa również przy zgaszonym ekranie telefonu.</div>
         </section>
 
-        <!-- Subpane B: Local MP3 / MP4 + Karaoke + 3D Visualizer + AutoEQ -->
+        <!-- Subpane B: Local MP3 / MP4 + Live 4-Stem Separator + Karaoke + 3D Visualizer + AutoEQ -->
         <section id="musicSubPaneLocal" class="card" style="display:none;">
           <div class="panel-header">
-            <div class="panel-title">Odtwarzacz MP3 / MP4 → Wszystkie 8 kanałów (5.1.2)</div>
+            <div class="panel-title">Odtwarzacz MP3 / MP4 → Rozkład na 4 instrumenty i 8 kanałów (5.1.2)</div>
             <div class="row" style="gap:8px; flex-wrap:wrap;">
               <input id="musicFileInput" type="file" accept="audio/*,video/mp4,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm" multiple style="display:none;" />
               <select id="musicPresetSelect" aria-label="Tryb miksu 5.1.2">
-                <option value="all_channel" selected>Wszystkie kanały (Pełne 5.1.2)</option>
-                <option value="concert">Sala Koncertowa 3D</option>
+                <option value="audio_8d" selected>8D Audio 360° (Jak na YouTube)</option>
+                <option value="virtual_71">7.1.2 Virtual Surround (Wyraźne kanały)</option>
+                <option value="atmos_512">Atmos 5.1.2 (Pokój 3D)</option>
+                <option value="concert">Sala Koncertowa 3D (Duży pogłos)</option>
                 <option value="club">Klub (Mocny Bas + Góra)</option>
+                <option value="stereo">Stereo (Bez efektu 3D)</option>
               </select>
               <select id="musicAutoEqSelect" aria-label="AutoEQ — Profil słuchawek" title="AutoEQ: Profil korektora pod model słuchawek">
                 <option value="flat">AutoEQ: Domyślny (Flat)</option>
@@ -273,6 +359,49 @@
               <button id="musicKaraokeBtn" title="Wycisza wokal w locie (działa też w Wizualizacji 3D)">Tryb Karaoke</button>
               <button id="musicVizToggleBtn">Wizualizacja 3D</button>
               <button id="musicAddFilesBtn" class="primary">+ Dodaj MP3 / MP4</button>
+            </div>
+          </div>
+
+          <!-- Live 4-Stem Controls & Real-Time Levels for Local Audio -->
+          <div class="stems-grid" style="margin-bottom:12px;">
+            <div class="stem-card">
+              <div class="stem-card-top">
+                <span class="stem-name">Wokal <small>Przód-Środek</small></span>
+                <strong id="localStemVocalVal" class="stem-val">100%</strong>
+              </div>
+              <input id="localStemVocalSlider" type="range" min="0" max="200" step="5" value="100" />
+              <div class="stem-meter-track"><div id="stemMeter_vocals" class="stem-meter-fill" style="background:#6ccb5f;"></div></div>
+            </div>
+            <div class="stem-card">
+              <div class="stem-card-top">
+                <span class="stem-name">Perkusja <small>Boki / Tył</small></span>
+                <strong id="localStemDrumsVal" class="stem-val">100%</strong>
+              </div>
+              <input id="localStemDrumsSlider" type="range" min="0" max="200" step="5" value="100" />
+              <div class="stem-meter-track"><div id="stemMeter_drums" class="stem-meter-fill" style="background:#f78166;"></div></div>
+            </div>
+            <div class="stem-card">
+              <div class="stem-card-top">
+                <span class="stem-name">Bas / LFE <small>Subwoofer</small></span>
+                <strong id="localStemBassVal" class="stem-val">100%</strong>
+              </div>
+              <input id="localStemBassSlider" type="range" min="0" max="200" step="5" value="100" />
+              <div class="stem-meter-track"><div id="stemMeter_bass" class="stem-meter-fill" style="background:#ffb900;"></div></div>
+            </div>
+            <div class="stem-card">
+              <div class="stem-card-top">
+                <span class="stem-name">Instrumenty <small>Sufit TopL/R</small></span>
+                <strong id="localStemInstrVal" class="stem-val">100%</strong>
+              </div>
+              <input id="localStemInstrSlider" type="range" min="0" max="200" step="5" value="100" />
+              <div class="stem-meter-track"><div id="stemMeter_instruments" class="stem-meter-fill" style="background:#60cdff;"></div></div>
+            </div>
+          </div>
+          <div class="stem-distance-row" style="margin-bottom:12px;">
+            <span class="stem-name">Odległość głośników 3D <small>Im dalej, tym mocniejsze odbicia pokoju (2–3 m = kino/studio)</small></span>
+            <div class="row" style="gap:8px; flex:1; min-width:160px; align-items:center;">
+              <input id="localDistanceSlider" type="range" min="1.0" max="4.5" step="0.1" value="2.8" class="grow" />
+              <strong id="localDistanceVal" class="stem-val" style="min-width:44px; text-align:right;">2.8 m</strong>
             </div>
           </div>
 
@@ -647,14 +776,16 @@
 
         <section class="card">
           <div class="panel-header">
-            <div class="panel-title">Skaner Głowy i Uszu 3D (Zwykła kamera — bez TrueDepth)</div>
-            <div class="row" style="gap:8px; flex-wrap:wrap;">
-              <button id="faceScanStartBtn" class="primary">Rozpocznij skan kamerą</button>
+            <div class="panel-title">Skaner Głowy i Małżowin Usznych 3D (Zwykła kamera — bez TrueDepth)</div>
+            <div class="row" style="gap:6px; flex-wrap:wrap;">
+              <button id="faceScanStartBtn" class="primary">Pełny skan (7 kroków)</button>
+              <button id="faceScanEarsOnlyBtn">Skanuj same uszy (małżowiny)</button>
+              <button id="faceScanSwitchCamBtn" style="display:none;">Kamera: Przód</button>
               <button id="faceScanCaptureNowBtn" style="display:none;">Zapisz krok teraz</button>
               <button id="faceScanStopBtn" disabled>Zatrzymaj</button>
             </div>
           </div>
-          <p class="hint" id="faceScanStatus" style="margin-top:0;">Obróć głowę w 3 prostych krokach przed zwykłą kamerą (PC lub telefon), aby obliczyć rozstaw uszu (ITD), głębokość głowy i spersonalizowane pasmo HRTF 3D. Obraz jest przetwarzany w 100% lokalnie.</p>
+          <p class="hint" id="faceScanStatus" style="margin-top:0;">Obróć głowę w 5 kierunkach, a następnie pokaż z bliska prawą i lewą małżowinę uszną — skaner zmierzy kształt i głębokość muszli ucha (concha), wcięcia kierunkowe N1/N2 oraz asymetrię L/P, dopasowując odbicia 3D w Filmach, Muzyce, YouTube i Spotify. 100% lokalnie.</p>
 
           <div class="face-step-pills">
             <span class="face-step-pill">1. Prosto</span>
@@ -662,6 +793,8 @@
             <span class="face-step-pill">3. Prawo</span>
             <span class="face-step-pill">4. Góra</span>
             <span class="face-step-pill">5. Dół</span>
+            <span class="face-step-pill">6. Prawe ucho</span>
+            <span class="face-step-pill">7. Lewe ucho</span>
           </div>
 
           <div id="faceScanPreviewWrap" class="face-scan-preview" style="display:none;">
@@ -720,21 +853,24 @@
 
         <section class="card">
           <div class="panel-header">
-            <div class="panel-title">Test kanałów 5.1.2 &amp; Kalibracja uszu (HRTF)</div>
-            <div class="row" style="gap:8px;">
+            <div class="panel-title">Test kanałów 7.1.2 &amp; Kalibracja uszu (HRTF)</div>
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <button id="sweep712Btn" class="primary">Test 7.1.2 po kolei</button>
               <button id="toggleHeadCalBtn">Kalibracja uszu (HRTF)</button>
-              <button id="flyoverBtn" class="primary">Test przelotu 3D</button>
+              <button id="flyoverBtn">Test przelotu 3D</button>
             </div>
           </div>
           <div class="speaker-grid">
             <button data-spk="FL">FL (Przód L)</button>
             <button data-spk="C">C (Środek)</button>
             <button data-spk="FR">FR (Przód P)</button>
-            <button data-spk="LFE">LFE (Sub)</button>
-            <button data-spk="SL">SL (Tył L)</button>
-            <button data-spk="SR">SR (Tył P)</button>
+            <button data-spk="SideL">Side L (Bok -90°)</button>
+            <button data-spk="SideR">Side R (Bok +90°)</button>
+            <button data-spk="RL">RL (Tył L -142°)</button>
+            <button data-spk="RR">RR (Tył P +142°)</button>
             <button data-spk="TopL" class="top-spk">TopL (Góra L)</button>
             <button data-spk="TopR" class="top-spk">TopR (Góra P)</button>
+            <button data-spk="LFE">LFE (Sub)</button>
           </div>
 
           <div id="headCalBox" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--border);">
@@ -1003,6 +1139,18 @@
                 </div>
                 <div id="lkProbeInfo" class="hint">Wideo zostanie skopiowane bezstratnie (-c:v copy).</div>
               </div>
+              <div class="lk-field-group" style="margin-top:10px;">
+                <label class="lk-label" for="lkSubtitlePath">Gotowe napisy — opcjonalnie (.srt / .vtt / .ass)</label>
+                <div class="row">
+                  <input id="lkSubtitlePath" type="text" class="grow" placeholder="Opcjonalnie: wybierz gotowy plik napisów, aby pominąć Whisper..." />
+                  <button id="lkPickSubtitleBtn">Wybierz napisy...</button>
+                  <button id="lkClearSubtitleBtn" title="Wyczyść">×</button>
+                </div>
+                <label class="ad-check" style="margin-top:6px;">
+                  <input id="lkSubtitleIsPolish" type="checkbox" checked />
+                  <span>Wgrane napisy są już po polsku (od razu generuje lektora XTTS v2 bez tłumaczenia)</span>
+                </label>
+              </div>
               <div class="ad-controls-grid" style="margin-top:12px;">
                 <label class="lk-field"><span>Głos lektora (XTTS v2)</span><select id="lkVoiceSelect"></select></label>
                 <label class="lk-field"><span>Ścieżka audio źródłowa</span><select id="lkAudioStreamSelect"><option value="0">Domyślna (strumień #0)</option></select></label>
@@ -1210,20 +1358,35 @@
                   <input id="hwGainSlider" type="range" min="-12" max="18" step="0.5" value="0" />
                 </label>
               </div>
+            </div>
 
-              <div style="margin-top:16px; padding:14px; border-radius:10px; background:var(--bg-input); border:1px solid var(--border);">
-                <div class="row" style="justify-content: space-between;">
-                  <strong>Przechwytywanie na żywo (WASAPI Loopback → Optical 5.1)</strong>
-                  <div class="row" style="gap:8px;">
-                    <button id="liveStartBtn" class="primary">Start</button>
-                    <button id="liveStopBtn" disabled>Stop</button>
-                  </div>
+            <div id="pcLiveLoopbackCard" class="desktop-only-block" style="margin-top:16px; padding:14px; border-radius:6px; background:var(--bg-input); border:1px solid var(--border);">
+              <div class="row" style="justify-content: space-between; flex-wrap:wrap; gap:8px;">
+                <strong>Przechwytywanie na żywo (WASAPI Loopback — Spotify / Netflix / Gry na PC)</strong>
+                <div class="row" style="gap:8px;">
+                  <button id="liveStartBtn" class="primary">Start</button>
+                  <button id="liveStopBtn" disabled>Stop</button>
                 </div>
-                <div class="row" style="margin-top:10px;">
-                  <select id="liveSourceSelect" class="grow"></select>
-                </div>
-                <p class="hint" id="liveStatusText">Wybierz źródło dźwięku Windows (inne niż wyjście Optical).</p>
               </div>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-top:10px;">
+                <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-muted);">
+                  <span>Źródło dźwięku Windows (Loopback)</span>
+                  <select id="liveSourceSelect"></select>
+                </label>
+                <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-muted);">
+                  <span>Tryb wyjścia na żywo</span>
+                  <select id="liveTargetSelect">
+                    <option value="headphones_71">Słuchawki PC: 7.1.2 Virtual Surround (Na żywo)</option>
+                    <option value="headphones_8d">Słuchawki PC: 8D Audio 360° (Na żywo)</option>
+                    <option value="cinema">Kino 5.1.2 (Optical S/PDIF + Góra 2.0)</option>
+                  </select>
+                </label>
+                <label id="liveHpDevWrap" style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--text-muted);">
+                  <span>Karta / Słuchawki wyjściowe PC</span>
+                  <select id="liveHeadphoneDevSelect"></select>
+                </label>
+              </div>
+              <p class="hint" id="liveStatusText" style="margin-bottom:0;">Przechwytuje Spotify, Netflix 5.1 (Edge) i gry z Windowsa na żywo — wybierz źródło inne niż urządzenie wyjściowe (np. VB-Cable → Słuchawki).</p>
             </div>
           </section>
         </div>
@@ -1405,17 +1568,18 @@
     </footer>
   </div>
 
-  <script src="/app.js?v=3.1"></script>
+  <script src="/brir_engine.js?v=4.0"></script>
+  <script src="/app.js?v=4.0"></script>
   <script src="/converter.js?v=3.1"></script>
-  <script src="/mixer.js?v=3.1"></script>
-  <script src="/music.js?v=3.1"></script>
+  <script src="/mixer.js?v=3.7"></script>
+  <script src="/music.js?v=4.0"></script>
   <script src="/headphones_ht.js?v=3.1"></script>
-  <script src="/autodub.js?v=3.1"></script>
+  <script src="/autodub.js?v=3.7"></script>
   <script src="/lektor.js?v=3.1"></script>
   <script src="/i18n.js?v=3.1"></script>
   <script src="/addons.js?v=3.1"></script>
   <script src="/virtual_room.js?v=3.1"></script>
-  <script src="/face_scan.js?v=3.2"></script>
-  <script src="/v2_ui.js?v=3.1"></script>
+  <script src="/face_scan.js?v=3.7"></script>
+  <script src="/v2_ui.js?v=4.0"></script>
 </body>
 </html>
